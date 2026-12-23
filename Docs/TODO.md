@@ -70,45 +70,46 @@ v1.1.0
 
 ## 4. Hoja de Ruta de Mods por Tiers de Riesgo
 
-### 🟢 Tier 1 — v0.9.22 (Cosméticos, UI, Audio y Cámara: Cliente Puro)
-> **Riesgo Netcode: Cero.** No afectan simulación, física de red ni spawns. Se ejecutan 100% en el cliente local.
+### 🟢 Tier 1 — v1.1.1-TTRPG (Cosméticos, UI, Audio y Cámara: Cliente Puro) — VERIFICADO E INTEGRADO
+> **Riesgo Netcode: Cero.** No afectan simulación, física de red ni spawns. Se ejecutan 100% en el cliente local. Ver créditos completos en [MOD_CREDITS.md](MOD_CREDITS.md).
 
-- [ ] **Vanilla Enhanced:** Mejora visual preservando el pixel art original.
-- [ ] **Daggerfall Expanded Textures:** Prerrequisito de texturas y assets base.
-- [ ] **Diverse Weapons:** Modelos y sprites visuales para armas.
-- [ ] **Real Grass:** Hierba y vegetación procedural en terreno.
-- [ ] **Dynamic Skies:** Cielos procedurales con nubes, lunas y estrellas.
-- [ ] **Convenient Questlog:** Interfaz de misiones mejorada y más legible.
-- [ ] **Daggerstats:** Pantalla de estadísticas detalladas y progreso.
-- [ ] **Shield Widget:** Icono/widget de escudo equipado en primera persona.
-- [ ] **Paperdoll Overhaul:** Correcciones a la interfaz visual del inventario/muñeco.
-- [ ] **Atlas of the Iliac Bay:** Ajustes de nombres y etiquetas en mapas/interfaz.
-- [ ] **Better Ambience:** Efectos de audio ambiental inmersivo.
-- [ ] **Drafty Secret Doors:** Pistas de audio (viento) cerca de puertas secretas.
-- [ ] **Dramatic Deaths:** Animaciones de muerte más orgánicas en clientes.
-- [ ] **Bloodfall:** Efectos visuales de sangre y partículas de combate.
-- [ ] **Readied Spellcasting Hands:** Gráficos de manos preparadas al lanzar hechizos.
+- [x] **Vanilla Enhanced:** Mejora visual preservando el pixel art original (Masked Roads, Snowless Swamps and Jungles, Villagers).
+- [x] **Daggerfall Expanded Textures:** Prerrequisito de texturas y assets base.
+- [x] **Diverse Weapons:** Modelos y sprites visuales para armas.
+- [x] **Real Grass:** Hierba y vegetación procedural en terreno.
+- [x] **Dynamic Skies:** Cielos procedurales con nubes, lunas y estrellas.
+- [x] **Convenient Questlog:** Interfaz de misiones mejorada y más legible.
+- [x] **Daggerstats:** Pantalla de estadísticas detalladas y progreso.
+- [x] **Shield Widget:** Icono/widget de escudo equipado en primera persona.
+- [x] **Paperdoll Overhaul:** Correcciones a la interfaz visual del inventario/muñeco.
+- [x] **Atlas of the Iliac Bay:** Ajustes de nombres y etiquetas en mapas/interfaz.
+- [x] **Better Ambience:** Efectos de audio ambiental inmersivo.
+- [x] **Drafty Secret Doors:** Pistas de audio (viento) cerca de puertas secretas.
+- [x] **Dramatic Deaths:** Animaciones de muerte más orgánicas en clientes.
+- [x] **Bloodfall:** Efectos visuales de sangre y partículas de combate.
+- [x] **Readied Spellcasting Hands:** Gráficos de manos preparadas al lanzar hechizos.
 - [ ] **Eye of the Beholder:** Perspectiva de cámara en tercera persona local.
 - [ ] **Selfie Cam:** Cámara libre para fotos del personaje.
-- [ ] **Falling Down:** Protección local contra caídas al vacío por bugs de colisión.
+- [x] **Falling Down:** Protección local contra caídas al vacío por bugs de colisión.
 
 ---
 
-### 🟡 Tier 2 — v0.9.23 (Mundo, Ciudades y Caminos: Geometría Determinista)
-> **Riesgo Netcode: Medio.** Requieren paridad 1:1 en el manifest de red (SHA-256) para evitar que los jugadores caminen sobre paredes o choquen con terreno invisible.
+### 🟡 Tier 2 — v1.1.1-TTRPG (Mundo, Ciudades y Caminos: Geometría Determinista) — VERIFICADO E INTEGRADO
+> **Riesgo Netcode: Medio.** Requieren paridad 1:1 en el manifest de red (SHA-256) para evitar que los jugadores caminen sobre paredes o choquen con terreno invisible. Ver créditos completos en [MOD_CREDITS.md](MOD_CREDITS.md).
 
-- [ ] **Basic Roads:** Conexión de ciudades y pueblos mediante caminos transitables.
-- [ ] **Beautiful Cities / Villages of Daggerfall:** Transformación visual y arquitectónica completa de poblados.
-- [ ] **World of Daggerfall Project:** Campamentos, ruinas y topografía en la naturaleza.
-- [ ] **Finding My Religion:** Rediseño interior de templos según su deidad.
-- [ ] **Windmills of Daggerfall:** Molinos detallados en exteriores.
-- [ ] **Village of Fishguard:** Nueva aldea costera y mazmorra propia.
-- [ ] **Fixed Desert Architecture:** Variantes arquitectónicas en regiones desérticas.
-- [ ] **Fixed Dungeon Exteriors:** Exteriores de mazmorras adaptados a su temática.
-- [ ] **Seat of the Direnni:** Rediseño histórico y visual de la Torre Direnni.
-- [ ] **Orsinium Belongs to the Orcs!:** Modificación visual y poblacional de Orsinium.
-- [ ] **Harvestable Crops:** Cultivos cosechables en granjas del mapa.
-- [ ] **Detailed Ships:** Rediseño interior y exterior de embarcaciones.
+- [x] **Basic Roads:** Conexión de ciudades y pueblos mediante caminos transitables.
+- [x] **Beautiful Cities / Villages of Daggerfall:** Transformación visual y arquitectónica completa de poblados.
+- [x] **World of Daggerfall Project:** Campamentos, ruinas, biomas y topografía en la naturaleza.
+- [x] **Finding My Religion:** Rediseño interior de templos según su deidad.
+- [x] **Windmills of Daggerfall:** Molinos detallados en exteriores.
+- [x] **Village of Fishguard:** Nueva aldea costera y mazmorra propia.
+- [x] **Fixed Desert Architecture:** Variantes arquitectónicas en regiones desérticas.
+- [x] **Fixed Dungeon Exteriors:** Exteriores de mazmorras adaptados a su temática.
+- [x] **Seat of the Direnni:** Rediseño histórico y visual de la Torre Direnni.
+- [x] **Orsinium Belongs to the Orcs!:** Modificación visual y poblacional de Orsinium.
+- [x] **Harvestable Crops (+ DET Harvestable Crops):** Cultivos cosechables en granjas del mapa.
+- [x] **Detailed Ships:** Rediseño interior y exterior de embarcaciones.
+- [x] **Dependencias y extras Tier 2 verificados:** Location Loader, RMB Resource Pack, Lively Cities, Flat Replacer, New Paintings, DIEP (Families, Rosy's Residences, Rosy's Resources), Elves & Beastfolk (Replaces & Resources).
 
 ---
 

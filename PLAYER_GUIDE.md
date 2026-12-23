@@ -6,46 +6,52 @@ Welcome, adventurer! This guide will get you connected to a **DFUM: Dungeon Mast
 
 ## 🛠️ Step 1: Requirements
 
-1. **DFUM Game Build:** Download the latest compiled game release provided by your Dungeon Master / Host.
-2. **Daggerfall Game Data:** Daggerfall's original game assets are free. If you don't already have them, download the Daggerfall Game Files from [Daggerfall Workshop](https://www.dfworkshop.net/) and unzip them into a folder (e.g. `C:\Games\Daggerfall`).
+1. **DFUM Compiled Release:** Download the latest release ZIP (`DFUM-DungeonMaster-v1.1.1-TTRPG-Windows-x64.zip`) from the [GitHub Releases](https://github.com/BauerPablo/DFUM-DungeonMaster/releases) page and extract it.
+   - The release includes the **44 pre-verified Tier 1 & Tier 2 community mods** inside `Daggerfall Unity_Data/StreamingAssets/Mods/` for automatic 1:1 parity (see [Docs/MOD_CREDITS.md](Docs/MOD_CREDITS.md)).
+2. **Daggerfall Game Data:** Daggerfall's original game assets are free. Download the Daggerfall Game Files from [Daggerfall Workshop](https://www.dfworkshop.net/) and extract them into a folder (e.g. `C:\Games\Daggerfall`).
 
 ---
 
-## 🎮 Step 2: First Launch & Character Setup
+## 🎮 Step 2: First Launch
 
-1. Launch `DaggerfallUnity.exe`.
-2. On the first launch, browse and point to your Daggerfall game data directory.
-3. Click **Start**, then create your character (race, class, custom attributes) or load an existing adventurer.
+1. Launch `Daggerfall Unity.exe`.
+2. On the first launch, point the setup wizard to your Daggerfall game data directory (`arena2`).
+3. Ensure all bundled Tier 1 & Tier 2 mods are enabled in the Mods menu so your checksum matches the Host 1:1.
 
 ---
 
-## 🌐 Step 3: Joining the Host (LAN & Radmin VPN)
+## 🌐 Step 3: Connecting to a Session (LAN & Radmin VPN)
 
-DFUM supports peer-to-peer multiplayer via local LAN or virtual LAN (Radmin VPN):
+DFUM supports peer-to-peer multiplayer over local LAN or virtual LAN (Radmin VPN):
 
 ### Option A: Via Radmin VPN (Recommended for Internet Play)
 1. Download and install [Radmin VPN](https://www.radmin-vpn.com/) (free, no registration).
-2. **Host:** Click **Network -> Create New Network**, choose a name and password, and share them with the party.
-3. **Clients:** Click **Network -> Join an existing network**, enter the Host's network credentials.
-4. **Clients:** In Radmin VPN, right-click the Host's computer name and click **Copy IP Address** (an address starting with `26.x.x.x`).
+2. **Host:** Click **Network -> Create New Network**, set a name and password, and share them with your party.
+3. **Clients:** Click **Network -> Join an existing network** using the Host's credentials.
+4. **Clients:** Right-click the Host's computer name in Radmin VPN and click **Copy IP Address** (`26.x.x.x`).
 
 ### Option B: Via Local LAN (Same Wi-Fi / Router)
-1. **Host:** Open Command Prompt (`cmd`) and type `ipconfig` to find your IPv4 Address (e.g. `192.168.1.X`).
+1. **Host:** Open Command Prompt (`cmd`), run `ipconfig`, and note your IPv4 Address (e.g. `192.168.1.X`).
 2. **Clients:** Use that local IPv4 Address to connect.
 
-### In-Game Connection Steps:
-1. Once inside the game world, press **`Ctrl + F10`** (or press `~` and type `net_gui`).
-2. In the **DFU Native Multiplayer** window:
-   - **IP:** Enter the Host's IP (Radmin `26.x.x.x` or LAN `192.168.1.X`).
-   - **Port:** Keep default `7777`.
-3. Click **Connect as Client**.
-4. You will see a green status message: `Connected as Client` and instantly synchronize with the Host's session!
+### Pre-Game Lobby Steps:
+1. On the Daggerfall title screen, click **`MULTIPLAYER LOBBY`**.
+2. **Host:** Open the **`HOST`** tab, confirm your IP/Port (`7777`), and start hosting.
+3. **Clients:** Open the **`JOIN`** tab, enter the Host's IP and Port (`7777`), and connect.
+4. In the **`LOBBY`** tab:
+   - Wait a moment for the automatic SHA-256 **Mod Catcher** to verify 1:1 mod parity (`Mods: OK`).
+   - Choose **`NEW CHARACTER`** or **`LOAD CHARACTER`** to select your adventurer.
+   - Click **`MARK AS READY`**.
+5. Once every player shows `[READY]`, the Host clicks **`LOAD PARTY GAME (DM)`** / **`START NEW GAME (DM)`** to launch everyone into the 3D world together.
 
 ---
 
 ## ⚔️ Player Controls & Co-op Features
 
-- **Quest Proposals:** When the DM or another player proposes a quest, you will see a parchment pop-up window with a 60-second timer. Click **Yes** to join the adventure, or **No** to decline.
-- **Tavern Rest & Healing:** When the party rests or loiters at a tavern, you will enter a shared blackout screen and automatically recover health, fatigue, and magicka based on Daggerfall formulas.
-- **Speech Bubbles:** Talk to NPCs or other players to see overhead 3D speech bubbles that scale with distance.
-- **Shared Looting:** Defeated monsters spawn corpses visible to everyone. Multiple players can inspect containers and take loot simultaneously.
+- **TTRPG Master Suite (`Ctrl + F11`):** Opens the tabbed multiplayer/DM suite (DM tools remain locked for non-DM players).
+- **Multi-Channel Chat & Languages:** Chat across `/say`, `/p`, `/w`, `/dm`, `/ooc`, and `/roll`, with in-character Tamrielic language ciphers.
+- **D20 Dice Tray:** Interactive animated D20 rolls and DM skill DC challenges.
+- **Proximity Player Interaction (`F`):** Approach a party member and press `F` to inspect, whisper, trade, or assist them.
+- **Downed State & Co-op Revives:** Dropping to 0 HP starts a 3-minute bleedout timer; teammates can heal, bandage, or apply potions to revive you.
+- **Quest & Rest Consensus:** Quests, fast travel, and tavern rest trigger live party voting windows so everyone moves together.
+- **Synchronized Doors & Loot:** Opening/bashing doors and looting chests/corpses synchronize across all players in real time.

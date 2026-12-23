@@ -7,12 +7,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
-## [1.1.1-TTRPG] - 2026-11-10 (Phase 22)
+## [1.1.1-TTRPG] - 2026-12-23 (Phase 22)
 
 ### Added
 - **Synchronized Action Doors (`DFUNetworkDoorRegistry`):** Fully networked door interactions across multiplayer sessions. Opening, closing, and bashing action doors now synchronizes state, animations, and sound effects across host and clients. Includes late-join catchup on interior cell transitions.
 - **De-Aggro on Downed Combatants:** Enemies dynamically de-aggro and drop unconscious or downed party members from their target queue, re-focusing combat threat strictly onto conscious companions or entering idle wandering if all party members are down.
-- **Daggerfall Unity 1.1.1 Baseline:** Full native compatibility with official Daggerfall Unity 1.1.1 release and modern community mods (Tier 1 & Tier 2).
+- **Daggerfall Unity 1.1.1 Baseline:** Full native compatibility with official Daggerfall Unity 1.1.1 release and modern community mods (44 verified Tier 1 & Tier 2 `.dfmod` packages).
+- **Community Mod Credits (`Docs/MOD_CREDITS.md`):** Complete author and version attribution for all 44 bundled Tier 1 & Tier 2 community mods.
+
+### Fixed
+- **Heavy Modded World Load Disconnects (`KcpTransport` & `DFUNetworkManager`):** Increased KCP timeout to 180 seconds (`MaxRetransmit = 80`) and propagated the timeout directly to `KcpServer`, preventing silent disconnects while peers load heavy Tier 2 world/city mods.
+- **Lobby Handshake Stall & Async Mod Hashing (`DFUModSyncController`):** Moved SHA-256 `.dfmod` manifest hashing off Unity's main thread (`Task.Run` with startup pre-warming), limited manifest reporting and authoritative `modsettings.json` replication to once per session, and eliminated lobby Ready-toggle stalls.
+- **Lobby vs. 3D World Puppet Synchronization (`DFUNetworkManager`):** Replaced `PlayerObject == null` title-screen checks with `IsInActive3DWorld()` (`GameManager.IsPlayingGame()`), stopping premature title-screen puppet spawning/transform spam and guaranteeing automatic remote player puppet creation and refresh upon world load.
+- **Mod Binary Compatibility (`PlayerEntity.SpawnCityGuards`):** Restored the exact vanilla `SpawnCityGuards(bool)` overload alongside the multiplayer overload to resolve `MissingMethodException` in compiled `.dfmod` hooks during exterior transitions.
 
 ---
 

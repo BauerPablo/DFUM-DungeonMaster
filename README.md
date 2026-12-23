@@ -111,19 +111,27 @@
 
 ## 🚀 Quick Start
 
-### 1. Requirements
-- **Unity Editor:** `2019.4 LTS` (recommended: `2019.4.40f1`).
-- **Daggerfall Unity Baseline:** `v1.1.1` Release Candidate (RC).
-- **Daggerfall Game Files:** Official game data (available freely from [Daggerfall Workshop](https://www.dfworkshop.net/)).
+### 1. Play Now (Compiled Windows Release)
+1. Download the latest release ZIP from the **[GitHub Releases](https://github.com/BauerPablo/DFUM-DungeonMaster/releases)** page (`DFUM-DungeonMaster-v1.1.1-TTRPG-Windows-x64.zip`).
+   - The compiled release comes pre-bundled with the **44 verified Tier 1 & Tier 2 community mods** for instant 1:1 multiplayer parity (see [Mod Credits](Docs/MOD_CREDITS.md)).
+2. Obtain the free original **Daggerfall Game Files** from [Daggerfall Workshop](https://www.dfworkshop.net/).
+3. Extract the release archive, run `Daggerfall Unity.exe`, and point the first-run wizard to your Daggerfall `arena2` data directory.
 
-### 2. Launching a Game
-1. Open the project in Unity Hub and press **Play** (or run the standalone build executable).
+### 2. Building From Source (Optional)
+- **Unity Editor:** `2019.4 LTS` (recommended: `2019.4.40f1`).
+- **Daggerfall Unity Baseline:** `v1.1.1`.
+- **Daggerfall Game Files:** Official game data from [Daggerfall Workshop](https://www.dfworkshop.net/).
+
+### 3. Launching a Multiplayer Session
+1. Run `Daggerfall Unity.exe` (or press **Play** in Unity Editor).
 2. On the main title screen, click **`MULTIPLAYER LOBBY`**.
 3. **To Host (Dungeon Master):**
-   - Click the **`[ CREAR (HOST) ]`** tab, select your preferred settings, and click **`INICIAR SERVIDOR`**.
+   - Open the **`HOST`** tab, verify your IP/Port (default `7777`), and start the server.
 4. **To Join (Adventurer):**
-   - Click the **`[ UNIRSE (JOIN) ]`** tab, enter the Host's IP address and Port (default `7777`), and click **`CONECTAR A LA PARTIDA`**.
-5. In the pre-game lobby room, choose your character (New or Saved), click **Ready**, and embark into the Iliac Bay together!
+   - Open the **`JOIN`** tab, enter the Host's IP address (LAN or Radmin VPN `26.x.x.x`) and Port (`7777`), and connect.
+5. In the **`LOBBY`** tab, pick a saved character or create a new one, click **Mark as Ready**, and let the Host launch the party into the Iliac Bay.
+
+For a full player walkthrough, see [PLAYER_GUIDE.md](PLAYER_GUIDE.md).
 
 ---
 
@@ -147,6 +155,8 @@
 
 ## 📄 Documentation
 
+- [Player Quick Start Guide](PLAYER_GUIDE.md)
+- [Bundled Mod Credits (Tier 1 & Tier 2)](Docs/MOD_CREDITS.md)
 - [Changelog & Release History](CHANGELOG.md)
 - [TTRPG Master Suite PRD (Phases 13-21)](Docs/PRD_TTRPG_MASTER_SUITE.md)
 - [Phase 17 Testing: Multi-Channel Chat & Languages](Docs/testing_docs/manual-testing-phase-17-multi-channel-chat-and-languages.md)
@@ -158,11 +168,14 @@
 
 ---
 
-## 🤝 Acknowledgements
+## 🤝 Acknowledgements & Mod Credits
+
+This project is 100% free and non-commercial. Full credit belongs to the creators of the engine, transport, and community mods that make this experience possible:
 
 - **[Daggerfall Workshop](https://github.com/Interkarma/daggerfall-unity)** by Gavin "Interkarma" Clayton and the Daggerfall Unity community.
 - **[Mirror Networking](https://github.com/MirrorNetworking/Mirror)** for robust open-source network transport.
 - **Bethesda Softworks** for the timeless world of *The Elder Scrolls II: Daggerfall*.
+- **Daggerfall Unity Modding Community (44 Bundled Tier 1 & Tier 2 Mods):** Massive thanks to *carademono*, *Cliffworms*, *Hazelnut*, *kaboissonneault*, *Ninelan-Ruinar*, *TheLacus*, *Kamer*, *WilhelmBlack*, *Marius Munier*, *RosyTheRascal*, *PRAEst76*, *BenGamey974*, *AlexanderSig*, *RedRoryOTheGlen*, *RealAKP*, *BadLuckBurt*, *Cabra*, *Joshua Steinhauer*, *Macadaynu*, *Jagget*, *rithessa*, *Kaedius*, *jefetienne*, *Uncanny_Valley*, *Kokey*, *numidium3rd*, *dotWayton*, *monobelisk*, *Freak2121*, *Kab the Bird Ranger*, and the *World of Daggerfall Team*. See the complete per-mod attribution table in **[Docs/MOD_CREDITS.md](Docs/MOD_CREDITS.md)**.
 
 <p align="center">
   <b>Built with passion for cooperative tabletop role-playing in classic Tamriel.</b>
