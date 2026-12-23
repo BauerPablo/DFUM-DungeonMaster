@@ -7,7 +7,9 @@
 using System;
 using System.IO;
 using System.Collections.Generic;
+using System.Collections.Concurrent;
 using System.Security.Cryptography;
+using System.Threading.Tasks;
 using UnityEngine;
 using Mirror;
 using DaggerfallWorkshop.Game;
@@ -29,9 +31,16 @@ namespace DaggerfallWorkshop.Game.Networking
         private const string BackupExtension = ".mp_backup.json";
         private const string SettingsFileName = "modsettings.json";
 
-        // Cached SHA-256 hashes: filePath -> (lastModifiedUtc, computedHash)
-        private static readonly Dictionary<string, (DateTime lastWrite, string hash)> hashCache =
-            new Dictionary<string, (DateTime, string)>(StringComparer.OrdinalIgnoreCase);
+        // Thread-safe cached SHA-256 hashes: filePath -> (lastModifiedUtc, computedHash)
+        private static readonly ConcurrentDictionary<string, (DateTime lastWrite, string hash)> hashCache =
+            new ConcurrentDictionary<string, (DateTime, string)>(StringComparer.OrdinalIgnoreCase);
+
+        // Main-thread dispatch queue for async SHA-256 manifest completions
+        private readonly ConcurrentQueue<Action> mainThreadQueue = new ConcurrentQueue<Action>();
+        private readonly HashSet<int> syncedSettingsConnections = new HashSet<int>();
+        private bool hasSentManifestForSession = false;
+        private bool isComputingClientManifest = false;
+        private bool isPrewarmingHashes = false;
 
         // Client-Side Parity State
         public bool IsManifestVerified { get; private set; } = true;
@@ -53,16 +62,46 @@ namespace DaggerfallWorkshop.Game.Networking
             Instance = this;
         }
 
+        private void Start()
+        {
+            PrewarmModHashesAsync();
+        }
+
+        private void Update()
+        {
+            while (mainThreadQueue.TryDequeue(out Action action))
+            {
+                try
+                {
+                    action?.Invoke();
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[DFU ModSync] Main-thread dispatch error: {ex.Message}");
+                }
+            }
+        }
+
         private void OnDestroy()
         {
             if (Instance == this)
                 Instance = null;
         }
 
+        public void OnClientDisconnectedFromServer(int connectionId)
+        {
+            syncedSettingsConnections.Remove(connectionId);
+        }
+
         #region Network Handlers Registration
 
         public void RegisterNetworkHandlers()
         {
+            hasSentManifestForSession = false;
+            isComputingClientManifest = false;
+            syncedSettingsConnections.Clear();
+            PrewarmModHashesAsync();
+
             if (NetworkClient.active)
             {
                 NetworkClient.ReplaceHandler<MsgModCompatibilityResponse>(OnClientReceiveModCompatibilityResponse);
@@ -76,6 +115,10 @@ namespace DaggerfallWorkshop.Game.Networking
 
         public void UnregisterNetworkHandlers()
         {
+            hasSentManifestForSession = false;
+            isComputingClientManifest = false;
+            syncedSettingsConnections.Clear();
+
             if (NetworkClient.active)
             {
                 NetworkClient.UnregisterHandler<MsgModCompatibilityResponse>();
@@ -91,39 +134,67 @@ namespace DaggerfallWorkshop.Game.Networking
 
         #region Manifest Generation & SHA-256 Checksums
 
-        /// <summary>
-        /// Computes or retrieves cached SHA-256 checksum for a loaded .dfmod bundle.
-        /// </summary>
-        public static string ComputeModSha256(Mod mod)
+        private struct ModSnapshot
         {
-            if (mod == null) return "NULL";
+            public string fileName;
+            public string title;
+            public string version;
+            public string guid;
+            public string bundlePath;
+            public bool hasSettings;
+            public bool isEnabled;
+        }
 
+        private List<ModSnapshot> CaptureEnabledModSnapshots()
+        {
+            List<ModSnapshot> snapshots = new List<ModSnapshot>();
+            if (ModManager.Instance == null || ModManager.Instance.Mods == null)
+                return snapshots;
+
+            foreach (var mod in ModManager.Instance.Mods)
+            {
+                if (mod == null || !mod.Enabled)
+                    continue;
+
+                string bundlePath = Path.Combine(mod.DirPath ?? "", (mod.FileName ?? "") + ModManager.MODEXTENSION);
+                snapshots.Add(new ModSnapshot
+                {
+                    fileName = mod.FileName,
+                    title = mod.Title,
+                    version = mod.ModInfo?.ModVersion ?? "1.0",
+                    guid = mod.GUID,
+                    bundlePath = bundlePath,
+                    hasSettings = mod.HasSettings,
+                    isEnabled = mod.Enabled
+                });
+            }
+            return snapshots;
+        }
+
+        private static string ComputeSha256ForSnapshot(ModSnapshot snap)
+        {
             try
             {
-                string bundlePath = Path.Combine(mod.DirPath ?? "", (mod.FileName ?? "") + ModManager.MODEXTENSION);
-
-                if (File.Exists(bundlePath))
+                if (!string.IsNullOrEmpty(snap.bundlePath) && File.Exists(snap.bundlePath))
                 {
-                    DateTime lastWrite = File.GetLastWriteTimeUtc(bundlePath);
-
-                    if (hashCache.TryGetValue(bundlePath, out var cached) && cached.lastWrite == lastWrite)
+                    DateTime lastWrite = File.GetLastWriteTimeUtc(snap.bundlePath);
+                    if (hashCache.TryGetValue(snap.bundlePath, out var cached) && cached.lastWrite == lastWrite)
                     {
                         return cached.hash;
                     }
 
                     using (var sha = SHA256.Create())
-                    using (var stream = new FileStream(bundlePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
+                    using (var stream = new FileStream(snap.bundlePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite))
                     {
                         byte[] hashBytes = sha.ComputeHash(stream);
                         string hashStr = BitConverter.ToString(hashBytes).Replace("-", "").ToLowerInvariant();
-                        hashCache[bundlePath] = (lastWrite, hashStr);
+                        hashCache[snap.bundlePath] = (lastWrite, hashStr);
                         return hashStr;
                     }
                 }
                 else
                 {
-                    // Fallback for virtual mods in Unity Editor
-                    string meta = $"{mod.Title}|{mod.ModInfo?.ModVersion ?? "1.0"}|{mod.GUID}";
+                    string meta = $"{snap.title}|{snap.version}|{snap.guid}";
                     using (var sha = SHA256.Create())
                     {
                         byte[] hashBytes = sha.ComputeHash(System.Text.Encoding.UTF8.GetBytes(meta));
@@ -133,9 +204,85 @@ namespace DaggerfallWorkshop.Game.Networking
             }
             catch (Exception ex)
             {
-                Debug.LogWarning($"[DFU ModSync] Could not compute hash for '{mod.Title}': {ex.Message}");
+                Debug.LogWarning($"[DFU ModSync] Could not compute hash for '{snap.title}': {ex.Message}");
                 return "ERROR";
             }
+        }
+
+        private static List<ModManifestEntry> BuildManifestFromSnapshots(List<ModSnapshot> snapshots)
+        {
+            List<ModManifestEntry> entries = new List<ModManifestEntry>(snapshots.Count);
+            for (int i = 0; i < snapshots.Count; i++)
+            {
+                ModSnapshot snap = snapshots[i];
+                long fileSize = (!string.IsNullOrEmpty(snap.bundlePath) && File.Exists(snap.bundlePath))
+                    ? new FileInfo(snap.bundlePath).Length
+                    : 0;
+                string hash = ComputeSha256ForSnapshot(snap);
+
+                entries.Add(new ModManifestEntry
+                {
+                    fileName = snap.fileName,
+                    title = snap.title,
+                    version = snap.version,
+                    guid = snap.guid,
+                    sha256Hash = hash,
+                    fileSizeBytes = fileSize,
+                    hasSettings = snap.hasSettings,
+                    isEnabled = snap.isEnabled
+                });
+            }
+            return entries;
+        }
+
+        /// <summary>
+        /// Pre-computes SHA-256 hashes of all enabled .dfmod bundles off the Unity main thread
+        /// so lobby handshakes never stall KCP heartbeats.
+        /// </summary>
+        public void PrewarmModHashesAsync()
+        {
+            if (isPrewarmingHashes)
+                return;
+
+            List<ModSnapshot> snapshots = CaptureEnabledModSnapshots();
+            if (snapshots.Count == 0)
+                return;
+
+            isPrewarmingHashes = true;
+            Task.Run(() =>
+            {
+                try
+                {
+                    for (int i = 0; i < snapshots.Count; i++)
+                    {
+                        ComputeSha256ForSnapshot(snapshots[i]);
+                    }
+                }
+                finally
+                {
+                    isPrewarmingHashes = false;
+                }
+            });
+        }
+
+        /// <summary>
+        /// Computes or retrieves cached SHA-256 checksum for a loaded .dfmod bundle.
+        /// </summary>
+        public static string ComputeModSha256(Mod mod)
+        {
+            if (mod == null) return "NULL";
+
+            string bundlePath = Path.Combine(mod.DirPath ?? "", (mod.FileName ?? "") + ModManager.MODEXTENSION);
+            return ComputeSha256ForSnapshot(new ModSnapshot
+            {
+                fileName = mod.FileName,
+                title = mod.Title,
+                version = mod.ModInfo?.ModVersion ?? "1.0",
+                guid = mod.GUID,
+                bundlePath = bundlePath,
+                hasSettings = mod.HasSettings,
+                isEnabled = mod.Enabled
+            });
         }
 
         /// <summary>
@@ -143,34 +290,7 @@ namespace DaggerfallWorkshop.Game.Networking
         /// </summary>
         public List<ModManifestEntry> BuildLocalModManifest()
         {
-            List<ModManifestEntry> entries = new List<ModManifestEntry>();
-
-            if (ModManager.Instance == null || ModManager.Instance.Mods == null)
-                return entries;
-
-            foreach (var mod in ModManager.Instance.Mods)
-            {
-                if (mod == null || !mod.Enabled)
-                    continue;
-
-                string bundlePath = Path.Combine(mod.DirPath ?? "", (mod.FileName ?? "") + ModManager.MODEXTENSION);
-                long fileSize = File.Exists(bundlePath) ? new FileInfo(bundlePath).Length : 0;
-                string hash = ComputeModSha256(mod);
-
-                entries.Add(new ModManifestEntry
-                {
-                    fileName = mod.FileName,
-                    title = mod.Title,
-                    version = mod.ModInfo?.ModVersion ?? "1.0",
-                    guid = mod.GUID,
-                    sha256Hash = hash,
-                    fileSizeBytes = fileSize,
-                    hasSettings = mod.HasSettings,
-                    isEnabled = mod.Enabled
-                });
-            }
-
-            return entries;
+            return BuildManifestFromSnapshots(CaptureEnabledModSnapshots());
         }
 
         #endregion
@@ -179,21 +299,40 @@ namespace DaggerfallWorkshop.Game.Networking
 
         /// <summary>
         /// Transmits this client's full mod manifest to the server for 1:1 parity handshake.
+        /// Computes missing SHA-256 checksums on a background thread and sends once per session unless forced.
         /// </summary>
-        public void SendClientManifestReport()
+        public void SendClientManifestReport(bool force = false)
         {
             if (!NetworkClient.isConnected)
                 return;
 
-            List<ModManifestEntry> localManifest = BuildLocalModManifest();
-            ModManifestBundle bundle = new ModManifestBundle
-            {
-                connectionId = DFUNetworkManager.Instance != null ? DFUNetworkManager.Instance.localConnectionId : -1,
-                entries = localManifest
-            };
+            if (!force && (hasSentManifestForSession || isComputingClientManifest))
+                return;
 
-            string json = SaveLoadManager.Serialize(typeof(ModManifestBundle), bundle, false);
-            NetworkClient.Send(new MsgModManifestReport { manifestBundleJson = json });
+            isComputingClientManifest = true;
+            List<ModSnapshot> snapshots = CaptureEnabledModSnapshots();
+            int connId = DFUNetworkManager.Instance != null ? DFUNetworkManager.Instance.localConnectionId : -1;
+
+            Task.Run(() =>
+            {
+                List<ModManifestEntry> localManifest = BuildManifestFromSnapshots(snapshots);
+                mainThreadQueue.Enqueue(() =>
+                {
+                    isComputingClientManifest = false;
+                    if (!NetworkClient.isConnected)
+                        return;
+
+                    ModManifestBundle bundle = new ModManifestBundle
+                    {
+                        connectionId = DFUNetworkManager.Instance != null ? DFUNetworkManager.Instance.localConnectionId : connId,
+                        entries = localManifest
+                    };
+
+                    string json = SaveLoadManager.Serialize(typeof(ModManifestBundle), bundle, false);
+                    NetworkClient.Send(new MsgModManifestReport { manifestBundleJson = json });
+                    hasSentManifestForSession = true;
+                });
+            });
         }
 
         private void OnClientReceiveModCompatibilityResponse(MsgModCompatibilityResponse msg)
@@ -270,34 +409,46 @@ namespace DaggerfallWorkshop.Game.Networking
             if (clientBundle == null)
                 return;
 
-            List<ModManifestEntry> hostManifest = BuildLocalModManifest();
-            EvaluateManifestParity(hostManifest, clientBundle.entries, out bool isMatch, out var missing, out var extra, out var mismatched, out string summary);
+            List<ModSnapshot> hostSnapshots = CaptureEnabledModSnapshots();
+            int targetConnId = conn.connectionId;
 
-            // Respond back to client
-            MsgModCompatibilityResponse resp = new MsgModCompatibilityResponse
+            Task.Run(() =>
             {
-                is100PercentMatch = isMatch,
-                missingModsJson = SaveLoadManager.Serialize(typeof(List<string>), missing, false),
-                extraModsJson = SaveLoadManager.Serialize(typeof(List<string>), extra, false),
-                versionMismatchesJson = SaveLoadManager.Serialize(typeof(List<string>), mismatched, false),
-                diagnosticSummary = summary
-            };
+                List<ModManifestEntry> hostManifest = BuildManifestFromSnapshots(hostSnapshots);
+                EvaluateManifestParity(hostManifest, clientBundle.entries, out bool isMatch, out var missing, out var extra, out var mismatched, out string summary);
 
-            conn.Send(resp);
+                mainThreadQueue.Enqueue(() =>
+                {
+                    if (!NetworkServer.active || conn == null)
+                        return;
 
-            // Update lobby state for this peer
-            if (DFUNetworkManager.Instance != null && DFUNetworkManager.Instance.serverLobbyPlayers.TryGetValue(conn.connectionId, out var playerDto))
-            {
-                playerDto.modsCompatible = isMatch;
-                playerDto.modMismatchSummary = summary;
-                DFUNetworkManager.Instance.BroadcastLobbyState();
-            }
+                    // Respond back to client
+                    MsgModCompatibilityResponse resp = new MsgModCompatibilityResponse
+                    {
+                        is100PercentMatch = isMatch,
+                        missingModsJson = SaveLoadManager.Serialize(typeof(List<string>), missing, false),
+                        extraModsJson = SaveLoadManager.Serialize(typeof(List<string>), extra, false),
+                        versionMismatchesJson = SaveLoadManager.Serialize(typeof(List<string>), mismatched, false),
+                        diagnosticSummary = summary
+                    };
 
-            // If 1:1 match is verified, push host's authoritative mod settings to this client
-            if (isMatch)
-            {
-                BroadcastHostModSettings(conn);
-            }
+                    conn.Send(resp);
+
+                    // Update lobby state for this peer
+                    if (DFUNetworkManager.Instance != null && DFUNetworkManager.Instance.serverLobbyPlayers.TryGetValue(targetConnId, out var playerDto))
+                    {
+                        playerDto.modsCompatible = isMatch;
+                        playerDto.modMismatchSummary = summary;
+                        DFUNetworkManager.Instance.BroadcastLobbyState();
+                    }
+
+                    // Push host's authoritative mod settings once per connection after 1:1 parity is verified
+                    if (isMatch && syncedSettingsConnections.Add(targetConnId))
+                    {
+                        BroadcastHostModSettings(conn);
+                    }
+                });
+            });
         }
 
         public static void EvaluateManifestParity(

@@ -536,10 +536,11 @@ namespace DaggerfallWorkshop.Game.Networking
 
             if (NetworkSession.IsActive)
             {
-                // In pre-game lobby (Title Screen), GameManager.Instance.PlayerObject is null.
-                // Maintain active reliable lobby heartbeats to prevent KCP timeout and keep the lobby state fresh.
-                if (GameManager.Instance == null || GameManager.Instance.PlayerObject == null)
+                bool inWorld = IsInActive3DWorld();
+                if (!inWorld)
                 {
+                    wasInActive3DWorld = false;
+                    // In pre-game lobby (Title Screen), keep reliable lobby heartbeats active without spamming 3D transforms.
                     lobbyHeartbeatTimer += Time.deltaTime;
                     if (lobbyHeartbeatTimer >= 2.0f)
                     {
@@ -550,12 +551,17 @@ namespace DaggerfallWorkshop.Game.Networking
                         }
                         else if (NetworkClient.isConnected)
                         {
-                            SendLocalLobbyUpdate();
+                            SendLocalLobbyUpdate(includeManifestReport: false);
                         }
                     }
                 }
                 else
                 {
+                    if (!wasInActive3DWorld)
+                    {
+                        wasInActive3DWorld = true;
+                        RefreshLocalAndRemotePuppetsAfterWorldLoad();
+                    }
                     StreamLocalPlayerTransform();
                 }
 
@@ -597,11 +603,27 @@ namespace DaggerfallWorkshop.Game.Networking
             }
         }
 
+        private bool wasInActive3DWorld = false;
+
         /// <summary>
-        /// Ensures a Transport (defaulting to KcpTransport) is attached and assigned.
+        /// Returns true only when the player is actively inside the loaded 3D world (not on the Title Screen / Pre-Game Lobby).
+        /// </summary>
+        public bool IsInActive3DWorld()
+        {
+            return GameManager.Instance != null &&
+                   GameManager.Instance.PlayerObject != null &&
+                   GameManager.Instance.IsPlayingGame();
+        }
+
+        /// <summary>
+        /// Ensures a Transport (defaulting to KcpTransport) is attached, assigned, and configured
+        /// with a generous timeout that survives heavy modded 3D world loads (Tier 1/2/3 .dfmod packs).
         /// </summary>
         public void EnsureTransportConfigured()
         {
+            const int ModdedLoadSafeTimeoutMs = 180000; // 3 minutes for heavy modded terrain/city loading
+            const uint ModdedLoadSafeMaxRetransmit = 80; // 4x default DEADLINK
+
             if (transport == null)
             {
                 kcpTransport = GetComponent<KcpTransport>();
@@ -615,6 +637,28 @@ namespace DaggerfallWorkshop.Game.Networking
             else if (transport is KcpTransport kt)
             {
                 kcpTransport = kt;
+            }
+
+            if (kcpTransport != null)
+            {
+                kcpTransport.Timeout = ModdedLoadSafeTimeoutMs;
+                kcpTransport.MaxRetransmit = ModdedLoadSafeMaxRetransmit;
+
+                // KcpTransport.Awake() creates KcpServer immediately during AddComponent() with its default Timeout.
+                // Propagate the extended timeout directly onto the already-instantiated KcpServer instance as well.
+                try
+                {
+                    var serverField = typeof(KcpTransport).GetField("server", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+                    if (serverField != null && serverField.GetValue(kcpTransport) is KcpServer kcpServer)
+                    {
+                        kcpServer.Timeout = ModdedLoadSafeTimeoutMs;
+                        kcpServer.MaxRetransmits = ModdedLoadSafeMaxRetransmit;
+                    }
+                }
+                catch (Exception ex)
+                {
+                    Debug.LogWarning($"[DFU Network] Could not update KcpServer timeout dynamically: {ex.Message}");
+                }
             }
         }
 
@@ -1053,6 +1097,7 @@ namespace DaggerfallWorkshop.Game.Networking
         public override void OnServerDisconnect(NetworkConnection conn)
         {
             connectedClients.Remove(conn);
+            DFUModSyncController.Instance?.OnClientDisconnectedFromServer(conn.connectionId);
             pendingArrestPrompts.Remove(conn.connectionId);
             ClearCrimeConnection(conn.connectionId);
             if (isRestVoteActive)
@@ -1237,6 +1282,7 @@ namespace DaggerfallWorkshop.Game.Networking
             DFUNetworkLootRegistry.Clear();
             DFUNetworkDoorRegistry.Clear();
             clientLocallyKilledCivilians.Clear();
+            wasInActive3DWorld = false;
             localConnectionId = NetworkSession.IsHost ? 0 : -1;
             base.OnStopClient();
         }
@@ -1784,16 +1830,23 @@ namespace DaggerfallWorkshop.Game.Networking
             if (profile.connectionId == selfConnId || (selfConnId != -1 && profile.connectionId == selfConnId))
                 return;
 
-            if (GameManager.Instance == null || GameManager.Instance.PlayerObject == null)
+            if (!IsInActive3DWorld())
             {
-                // Defer avatar instantiation until the player is actually in the 3D world
+                // Defer avatar instantiation until the player is actually inside the loaded 3D world
                 return;
             }
 
             if (remotePlayerPuppets.ContainsKey(profile.connectionId))
             {
                 if (remotePlayerPuppets[profile.connectionId] != null)
+                {
+                    remotePlayerPuppets[profile.connectionId].Initialize(profile);
+                    Transform existingBestParent = GameObjectHelper.GetBestPuppetParent();
+                    if (existingBestParent != null && remotePlayerPuppets[profile.connectionId].transform.parent != existingBestParent)
+                        remotePlayerPuppets[profile.connectionId].transform.SetParent(existingBestParent, true);
+                    remotePlayerPuppets[profile.connectionId].gameObject.SetActive(true);
                     return;
+                }
                 remotePlayerPuppets.Remove(profile.connectionId);
             }
 
@@ -1978,6 +2031,11 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private void RefreshLocalAndRemotePuppetsAfterWorldLoad()
         {
+            if (IsInActive3DWorld())
+            {
+                wasInActive3DWorld = true;
+            }
+
             if (InputManager.Instance != null)
             {
                 InputManager.Instance.ClearAllActions();
@@ -10861,6 +10919,11 @@ namespace DaggerfallWorkshop.Game.Networking
 
         public void SendLocalLobbyUpdate()
         {
+            SendLocalLobbyUpdate(includeManifestReport: true);
+        }
+
+        public void SendLocalLobbyUpdate(bool includeManifestReport)
+        {
             string pName = PlayerPrefs.GetString("DFU_LastPlayerName", "Adventurer");
             if (!string.IsNullOrEmpty(localLobbyCharacterName))
                 pName = localLobbyCharacterName;
@@ -10908,8 +10971,11 @@ namespace DaggerfallWorkshop.Game.Networking
                     activeModsJson = string.Join("|", localMods)
                 };
                 NetworkClient.Send(updateMsg);
-                LogNetwork($"[DFU Lobby] Client sent lobby update: Name='{pName}', Mode={localLobbySelectionMode}, Ready={localLobbyIsReady}, Mods={localMods.Length}");
-                DFUModSyncController.Instance?.SendClientManifestReport();
+                if (includeManifestReport)
+                {
+                    LogNetwork($"[DFU Lobby] Client sent lobby update: Name='{pName}', Mode={localLobbySelectionMode}, Ready={localLobbyIsReady}, Mods={localMods.Length}");
+                    DFUModSyncController.Instance?.SendClientManifestReport();
+                }
             }
         }
 
