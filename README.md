@@ -109,29 +109,32 @@
 
 ---
 
-## 🚀 Quick Start
+## 🚀 Quick Start & Step-by-Step Installation
 
-### 1. Play Now (Compiled Windows Release)
-1. Download the latest release ZIP from the **[GitHub Releases](https://github.com/BauerPablo/DFUM-DungeonMaster/releases)** page (`DFUM-DungeonMaster-v1.1.1-TTRPG-Windows-x64.zip`).
-   - The compiled release comes pre-bundled with the **44 verified Tier 1 & Tier 2 community mods** for instant 1:1 multiplayer parity (see [Mod Credits](Docs/MOD_CREDITS.md)).
-2. Obtain the free original **Daggerfall Game Files** from [Daggerfall Workshop](https://www.dfworkshop.net/).
-3. Extract the release archive, run `Daggerfall Unity.exe`, and point the first-run wizard to your Daggerfall `arena2` data directory.
+### 1. Prerequisites (Required & 100% Free)
+Daggerfall Unity is an open-source engine recreation and requires the original **Daggerfall game assets (`arena2`)**. Grab them free from **any one** of these official sources:
+- **Recommended (`DaggerfallGameFiles.zip`):** Follow the [Official Daggerfall Unity Installation Wiki](https://github.com/Interkarma/daggerfall-unity/wiki/Installing-Daggerfall-Unity) and extract to a clean folder (e.g. `C:\Games\Daggerfall`).
+- **Steam (Free):** Install [The Elder Scrolls II: Daggerfall on Steam](https://store.steampowered.com/app/1812390/The_Elder_Scrolls_II_Daggerfall/) (`...\Steam\steamapps\common\The Elder Scrolls Daggerfall\DF\DAGGER`).
+- **GOG.com (Free):** Install [The Elder Scrolls II: Daggerfall on GOG](https://www.gog.com/game/the_elder_scrolls_ii_daggerfall) (select its `DAGGER` folder).
+- **Online Multiplayer (Optional):** Install [Radmin VPN](https://www.radmin-vpn.com/) (free) to play over the internet without configuring router port forwarding (UDP `7777`).
 
-### 2. Building From Source (Optional)
-- **Unity Editor:** `2019.4 LTS` (recommended: `2019.4.40f1`).
-- **Daggerfall Unity Baseline:** `v1.1.1`.
-- **Daggerfall Game Files:** Official game data from [Daggerfall Workshop](https://www.dfworkshop.net/).
+### 2. Play Now (Compiled Windows x64 Release)
+1. Download **`DFUM-DungeonMaster-v1.1.1-TTRPG-Windows-x64.zip`** from the **[GitHub Releases](https://github.com/BauerPablo/DFUM-DungeonMaster/releases/latest)** page.
+   - Comes pre-bundled with **44 verified Tier 1 & Tier 2 community mods** for instant 1:1 multiplayer parity (see [Mod Credits](Docs/MOD_CREDITS.md)).
+2. Extract the ZIP into its **own clean folder** (e.g. `C:\Games\DFUM-DungeonMaster`) — never extract on top of your original `Daggerfall` folder.
+3. Run **`Daggerfall Unity.exe`**, point the first-run wizard to your Daggerfall `arena2` folder (path indicator turns green), click **OK**, and confirm the bundled mods are enabled in the **Mods** menu.
 
 ### 3. Launching a Multiplayer Session
-1. Run `Daggerfall Unity.exe` (or press **Play** in Unity Editor).
-2. On the main title screen, click **`MULTIPLAYER LOBBY`**.
-3. **To Host (Dungeon Master):**
-   - Open the **`HOST`** tab, verify your IP/Port (default `7777`), and start the server.
-4. **To Join (Adventurer):**
-   - Open the **`JOIN`** tab, enter the Host's IP address (LAN or Radmin VPN `26.x.x.x`) and Port (`7777`), and connect.
-5. In the **`LOBBY`** tab, pick a saved character or create a new one, click **Mark as Ready**, and let the Host launch the party into the Iliac Bay.
+1. On the main title screen, click **`MULTIPLAYER LOBBY`**.
+2. **To Host (Dungeon Master):** Open the **`HOST`** tab, confirm your IP/Port (default `7777` UDP), and start the server.
+3. **To Join (Adventurer):** Open the **`JOIN`** tab, enter the Host's IP address (LAN `192.168.x.x` or [Radmin VPN](https://www.radmin-vpn.com/) `26.x.x.x`) and Port (`7777`), and connect.
+4. In the **`LOBBY`** tab, wait for `Mods: OK`, select **`NEW CHARACTER`** or **`LOAD CHARACTER`**, click **`MARK AS READY`**, and let the Host launch the party into the Iliac Bay.
+   > **Note:** Initial 3D world loading with all 44 Tier 1 & Tier 2 mods can take **30–60 seconds**; KCP uses a 180-second timeout so peers stay connected throughout loading.
 
-For a full player walkthrough, see [PLAYER_GUIDE.md](PLAYER_GUIDE.md).
+### 4. Building From Source (Optional)
+- **Unity Editor:** `2019.4 LTS` (recommended: `2019.4.40f1`) + **Daggerfall Unity Baseline `v1.1.1`**.
+
+For the complete player walkthrough, see [PLAYER_GUIDE.md](PLAYER_GUIDE.md).
 
 ---
 
