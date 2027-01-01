@@ -163,6 +163,12 @@ namespace DaggerfallWorkshop.Game
 
         public Vector3 CustomAimDirection { get; set; }
 
+        /// <summary>
+        /// When true, prevents DoMissile() from broadcasting a duplicate MsgCastSpell packet.
+        /// Set on remote visual-only replicas and on missiles already broadcasted by EntityEffectManager.
+        /// </summary>
+        public bool SuppressNetworkBroadcast { get; set; } = false;
+
         #endregion
 
         #region Unity
@@ -470,6 +476,15 @@ namespace DaggerfallWorkshop.Game
             direction = GetAimDirection();
             transform.position = GetAimPosition() + direction * ArmLength;
             missileReleased = true;
+
+            // Broadcast mod-spawned player missiles (e.g. Dragon Rider fireballs) so remote peers see them
+            if (!isArrow && !SuppressNetworkBroadcast && payload != null &&
+                NetworkSession.IsActive && DFUNetworkManager.Instance != null &&
+                caster == GameManager.Instance.PlayerEntityBehaviour)
+            {
+                SuppressNetworkBroadcast = true;
+                DFUNetworkManager.Instance.BroadcastLocalSpellMissile(this, transform.position, direction);
+            }
         }
 
         // AOE can strike any number of targets within range with an option to exclude caster
@@ -634,6 +649,21 @@ namespace DaggerfallWorkshop.Game
                     continue;
                 }
 
+                // In multiplayer on pure Clients, forward ranged spell/dragon-breath damage on Host-owned enemies
+                if (NetworkSession.IsActive && !NetworkSession.IsHost &&
+                    caster == GameManager.Instance.PlayerEntityBehaviour)
+                {
+                    NativeNetworkEntity netEnt = entityBehaviour.GetComponent<NativeNetworkEntity>();
+                    if (netEnt != null && netEnt.EntityId != 0 && DFUNetworkManager.Instance != null)
+                    {
+                        int approxDmg = EstimatePayloadDamage(payload);
+                        if (approxDmg > 0)
+                        {
+                            DFUNetworkManager.Instance.SendRangedSpellHitToServer(netEnt.EntityId, transform.position, direction, approxDmg);
+                        }
+                    }
+                }
+
                 // Target must have an effect manager component
                 EntityEffectManager effectManager = entityBehaviour.GetComponent<EntityEffectManager>();
                 if (!effectManager)
@@ -642,6 +672,25 @@ namespace DaggerfallWorkshop.Game
                 // Instantiate payload bundle on target
                 effectManager.AssignBundle(payload, AssignBundleFlags.ShowNonPlayerFailures);
             }
+        }
+
+        static int EstimatePayloadDamage(EntityEffectBundle bundle)
+        {
+            if (bundle == null || bundle.Settings.Effects == null)
+                return 0;
+
+            int total = 0;
+            for (int i = 0; i < bundle.Settings.Effects.Length; i++)
+            {
+                EffectEntry entry = bundle.Settings.Effects[i];
+                if (!string.IsNullOrEmpty(entry.Key) && entry.Key.IndexOf("Damage-Health", System.StringComparison.OrdinalIgnoreCase) >= 0)
+                {
+                    int min = Mathf.Max(1, entry.Settings.MagnitudeBaseMin);
+                    int max = Mathf.Max(min, entry.Settings.MagnitudeBaseMax);
+                    total += Random.Range(min, max + 1);
+                }
+            }
+            return total;
         }
 
         void AssignBowDamageToTarget(Collider arrowHitCollider)

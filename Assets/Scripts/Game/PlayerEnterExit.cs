@@ -21,6 +21,7 @@ using DaggerfallWorkshop.Game.Serialization;
 using DaggerfallWorkshop.Game.UserInterfaceWindows;
 using DaggerfallWorkshop.Game.Entity;
 using DaggerfallWorkshop.Game.MagicAndEffects;
+using DaggerfallWorkshop.Game.Weather;
 using DaggerfallWorkshop.Utility.AssetInjection;
 
 namespace DaggerfallWorkshop.Game
@@ -600,7 +601,8 @@ namespace DaggerfallWorkshop.Game
                 !playerPosition.insideDungeon)
             {
                 repositionPlayer = true;
-                if (DaggerfallUI.Instance.DaggerfallHUD != null)
+                if (playerPosition.terrainSamplerName != "__DFU_NEW_CAMPAIGN_SPAWN__" &&
+                    DaggerfallUI.Instance.DaggerfallHUD != null)
                     DaggerfallUI.Instance.DaggerfallHUD.PopupText.AddText("Terrain sampler changed. Repositioning player.");
             }
 
@@ -1049,13 +1051,17 @@ namespace DaggerfallWorkshop.Game
             if (InteriorParent != null) InteriorParent.SetActive(false);
             if (DungeonParent != null) DungeonParent.SetActive(false);
 
-            SyncDynamicSkiesInteriorState(true);
+            SyncDynamicSkiesInteriorState(true, true);
         }
 
+        private static Type blbSkyboxCachedType;
         private static System.Reflection.FieldInfo blbSkyboxPlayerInsideField;
-        private static bool blbSkyboxReflectionInitialized;
+        private static System.Reflection.FieldInfo blbSkyboxTransparentWindowsField;
+        private static System.Reflection.MethodInfo blbSkyboxToggleSkyboxMethod;
+        private static System.Reflection.FieldInfo blbSkyboxForceWeatherUpdateField;
+        private static System.Reflection.MethodInfo blbSkyboxOnWeatherChangeMethod;
 
-        private static void SyncDynamicSkiesInteriorState(bool inside)
+        private static void SyncDynamicSkiesInteriorState(bool inside, bool isDungeon = false)
         {
             GameObject skyboxGo = GameObject.Find("BLBSkybox");
             if (skyboxGo == null)
@@ -1063,18 +1069,73 @@ namespace DaggerfallWorkshop.Game
 
             Component skyboxComp = skyboxGo.GetComponent("BLBSkybox");
             if (skyboxComp == null)
+            {
+                MonoBehaviour[] behaviours = skyboxGo.GetComponents<MonoBehaviour>();
+                for (int i = 0; i < behaviours.Length; i++)
+                {
+                    if (behaviours[i] != null && behaviours[i].GetType().Name == "BLBSkybox")
+                    {
+                        skyboxComp = behaviours[i];
+                        break;
+                    }
+                }
+            }
+            if (skyboxComp == null)
                 return;
 
-            if (!blbSkyboxReflectionInitialized)
+            Type skyboxType = skyboxComp.GetType();
+            if (blbSkyboxCachedType != skyboxType)
             {
-                blbSkyboxReflectionInitialized = true;
-                blbSkyboxPlayerInsideField = skyboxComp.GetType().GetField(
-                    "playerInside",
-                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic);
+                blbSkyboxCachedType = skyboxType;
+                const System.Reflection.BindingFlags instanceFlags =
+                    System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic;
+                const System.Reflection.BindingFlags anyFlags =
+                    instanceFlags | System.Reflection.BindingFlags.Static;
+
+                blbSkyboxPlayerInsideField = skyboxType.GetField("playerInside", instanceFlags);
+                blbSkyboxTransparentWindowsField = skyboxType.GetField("TransparentWindowsEnabled", anyFlags);
+                blbSkyboxToggleSkyboxMethod = skyboxType.GetMethod("ToggleSkybox", instanceFlags, null, new Type[] { typeof(bool) }, null);
+                blbSkyboxForceWeatherUpdateField = skyboxType.GetField("forceWeatherUpdate", instanceFlags);
+                blbSkyboxOnWeatherChangeMethod = skyboxType.GetMethod("OnWeatherChange", instanceFlags, null, new Type[] { typeof(WeatherType) }, null);
             }
 
             if (blbSkyboxPlayerInsideField != null)
                 blbSkyboxPlayerInsideField.SetValue(skyboxComp, inside);
+
+            bool transparentWindowsEnabled = false;
+            if (blbSkyboxTransparentWindowsField != null)
+            {
+                object rawVal = blbSkyboxTransparentWindowsField.GetValue(blbSkyboxTransparentWindowsField.IsStatic ? null : skyboxComp);
+                if (rawVal is bool tw)
+                    transparentWindowsEnabled = tw;
+            }
+
+            bool shouldActivateSkybox = !inside || (!isDungeon && transparentWindowsEnabled);
+            if (blbSkyboxToggleSkyboxMethod != null)
+                blbSkyboxToggleSkyboxMethod.Invoke(skyboxComp, new object[] { shouldActivateSkybox });
+
+            if (shouldActivateSkybox && RenderSettings.skybox != null)
+            {
+                if (blbSkyboxForceWeatherUpdateField != null)
+                    blbSkyboxForceWeatherUpdateField.SetValue(skyboxComp, true);
+
+                if (blbSkyboxOnWeatherChangeMethod != null &&
+                    GameManager.HasInstance &&
+                    GameManager.Instance.WeatherManager != null &&
+                    GameManager.Instance.WeatherManager.PlayerWeather != null)
+                {
+                    WeatherType currentWeather = GameManager.Instance.WeatherManager.PlayerWeather.WeatherType;
+                    blbSkyboxOnWeatherChangeMethod.Invoke(skyboxComp, new object[] { currentWeather });
+                }
+            }
+        }
+
+        public void NotifyNetworkExteriorTransition(bool fromDungeon)
+        {
+            if (fromDungeon)
+                RaiseOnTransitionDungeonExteriorEvent();
+            else
+                RaiseOnTransitionExteriorEvent();
         }
 
         /// <summary>
@@ -1095,7 +1156,7 @@ namespace DaggerfallWorkshop.Game
             isPlayerInside = false;
             isPlayerInsideDungeon = false;
 
-            SyncDynamicSkiesInteriorState(false);
+            SyncDynamicSkiesInteriorState(false, false);
 
             GameManager.UpdateShadowDistance();
         }
@@ -1115,7 +1176,7 @@ namespace DaggerfallWorkshop.Game
             isPlayerInside = true;
             isPlayerInsideDungeon = false;
 
-            SyncDynamicSkiesInteriorState(true);
+            SyncDynamicSkiesInteriorState(true, false);
 
             GameManager.UpdateShadowDistance();
         }
@@ -1143,7 +1204,7 @@ namespace DaggerfallWorkshop.Game
             IsPlayerInsideTavern = false;
             isPlayerInsideDungeon = true;
 
-            SyncDynamicSkiesInteriorState(true);
+            SyncDynamicSkiesInteriorState(true, true);
 
             GameManager.UpdateShadowDistance();
         }

@@ -28,8 +28,20 @@ namespace DaggerfallWorkshop.Game.Networking
         private bool isPlacing = false;
         public bool IsPlacing => isPlacing;
 
+        private enum RtsPlacementMode
+        {
+            Enemy = 0,
+            WaterBoat = 1,
+            Airship = 2
+        }
+
+        private RtsPlacementMode placementMode = RtsPlacementMode.Enemy;
         private MobileTypes activeEnemyType = MobileTypes.SkeletalWarrior;
         private float activeHpMultiplier = 1.0f;
+        private int activeBoatVariant = 0;
+        private int activeBoatTargetConnId = 0;
+        private int activeAirshipSize = 1;
+        private float activeAirshipHeightOffset = 10f;
         private float currentFacingAngle = 0f;
 
         private GameObject ghostRoot = null;
@@ -37,6 +49,7 @@ namespace DaggerfallWorkshop.Game.Networking
         private GameObject directionPointer = null;
         private Material ringMaterial = null;
         private Material pointerMaterial = null;
+        private Material boatGhostMaterial = null;
         private MeshRenderer ghostBillboardRenderer = null;
 
         private bool isPositionValid = false;
@@ -90,6 +103,7 @@ namespace DaggerfallWorkshop.Game.Networking
                 CancelPlacement();
             }
 
+            placementMode = RtsPlacementMode.Enemy;
             activeEnemyType = enemyType;
             activeHpMultiplier = Mathf.Clamp(hpMultiplier, 0.5f, 10.0f);
 
@@ -103,7 +117,78 @@ namespace DaggerfallWorkshop.Game.Networking
             }
 
             isPlacing = true;
-            DaggerfallUI.AddHUDText($"[RTS Spawner] Colocación Táctica: {enemyType}. Rueda/Q-E=Rotar | Click Izq=Colocar (Shift=Múltiple) | Click Der/Esc=Cancelar.");
+            DaggerfallUI.AddHUDText($"[RTS Spawner] Colocación Táctica: {DFUNetworkManager.GetEnemyDisplayName(enemyType)}. Rueda/Q-E=Rotar | Click Izq=Colocar (Shift=Múltiple) | Click Der/Esc=Cancelar.");
+            DaggerfallUI.Instance?.PlayOneShot(SoundClips.ButtonClick);
+        }
+
+        /// <summary>
+        /// Initiates RTS tactical ghost placement mode for a Come Sail Away water boat.
+        /// </summary>
+        public void StartBoatPlacement(int boatVariant = 0, int targetConnId = 0)
+        {
+            if (!NetworkSession.ShouldHandleSpawns)
+            {
+                DaggerfallUI.AddHUDText("[RTS Barco] Solo el Host/Servidor (DM) puede colocar barcos en modo RTS.");
+                return;
+            }
+
+            if (GameManager.Instance != null && GameManager.Instance.PlayerEnterExit != null && GameManager.Instance.PlayerEnterExit.IsPlayerInside)
+            {
+                DaggerfallUI.AddHUDText("[RTS Barco] Debes estar en exteriores para colocar un barco en el agua.");
+                return;
+            }
+
+            if (isPlacing)
+            {
+                CancelPlacement();
+            }
+
+            placementMode = RtsPlacementMode.WaterBoat;
+            activeBoatVariant = Mathf.Clamp(boatVariant, 0, 6);
+            activeBoatTargetConnId = targetConnId;
+
+            Camera cam = GetActiveCamera();
+            currentFacingAngle = cam != null ? cam.transform.eulerAngles.y : 0f;
+
+            CreateBoatGhostPreview();
+
+            isPlacing = true;
+            DaggerfallUI.AddHUDText($"[RTS Barco] Colocación Táctica de Bote (Variante {activeBoatVariant}). Rueda/Q-E=Rotar | Click Izq=Colocar en agua | Click Der/Esc=Cancelar.");
+            DaggerfallUI.Instance?.PlayOneShot(SoundClips.ButtonClick);
+        }
+
+        /// <summary>
+        /// Initiates RTS tactical ghost placement mode for an Airships floating airship.
+        /// </summary>
+        public void StartAirshipPlacement(int shipSize = 1)
+        {
+            if (!NetworkSession.ShouldHandleSpawns)
+            {
+                DaggerfallUI.AddHUDText("[RTS Aeronave] Solo el Host/Servidor (DM) puede colocar barcos flotantes.");
+                return;
+            }
+
+            if (GameManager.Instance != null && GameManager.Instance.PlayerEnterExit != null && GameManager.Instance.PlayerEnterExit.IsPlayerInside)
+            {
+                DaggerfallUI.AddHUDText("[RTS Aeronave] Debes estar en exteriores para colocar un barco flotante.");
+                return;
+            }
+
+            if (isPlacing)
+                CancelPlacement();
+
+            placementMode = RtsPlacementMode.Airship;
+            activeAirshipSize = Mathf.Clamp(shipSize, 1, 3);
+            activeAirshipHeightOffset = activeAirshipSize == 1 ? 8f : (activeAirshipSize == 2 ? 14f : 22f);
+
+            Camera cam = GetActiveCamera();
+            currentFacingAngle = cam != null ? cam.transform.eulerAngles.y : 0f;
+
+            CreateAirshipGhostPreview(activeAirshipSize);
+
+            isPlacing = true;
+            string sizeLabel = activeAirshipSize == 1 ? "Pequeña" : (activeAirshipSize == 2 ? "Mediana" : "Grande");
+            DaggerfallUI.AddHUDText($"[RTS Aeronave] Barco Flotante ({sizeLabel}). Rueda/Q-E=Rotar | R/F=Altura | Click Izq=Colocar | Click Der/Esc=Cancelar.");
             DaggerfallUI.Instance?.PlayOneShot(SoundClips.ButtonClick);
         }
 
@@ -135,6 +220,11 @@ namespace DaggerfallWorkshop.Game.Networking
                 Destroy(pointerMaterial);
                 pointerMaterial = null;
             }
+            if (boatGhostMaterial != null)
+            {
+                Destroy(boatGhostMaterial);
+                boatGhostMaterial = null;
+            }
             ghostBillboardRenderer = null;
         }
 
@@ -165,13 +255,69 @@ namespace DaggerfallWorkshop.Game.Networking
 
             bool hitSomething = Physics.Raycast(ray, out RaycastHit hit, MaxRaycastDistance, ~0, QueryTriggerInteraction.Ignore);
 
-            if (hitSomething)
+            // In WaterBoat mode, also intersect the horizontal water plane so open ocean can be aimed directly
+            Vector3 placementPoint = Vector3.zero;
+            Vector3 placementNormal = Vector3.up;
+            bool hasPlacementTarget = false;
+
+            if (placementMode == RtsPlacementMode.WaterBoat)
+            {
+                float waterLevel = DMModAbilitiesController.Instance != null
+                    ? DMModAbilitiesController.Instance.GetComeSailAwayWaterLevel()
+                    : 0f;
+
+                if (hitSomething)
+                {
+                    placementPoint = new Vector3(hit.point.x, waterLevel, hit.point.z);
+                    placementNormal = Vector3.up;
+                    hasPlacementTarget = true;
+                }
+                else
+                {
+                    Plane waterPlane = new Plane(Vector3.up, new Vector3(0f, waterLevel, 0f));
+                    if (waterPlane.Raycast(ray, out float enterDist) && enterDist > 1f && enterDist <= MaxRaycastDistance)
+                    {
+                        placementPoint = ray.GetPoint(enterDist);
+                        placementPoint.y = waterLevel;
+                        placementNormal = Vector3.up;
+                        hasPlacementTarget = true;
+                    }
+                }
+            }
+            else if (placementMode == RtsPlacementMode.Airship)
+            {
+                if (Input.GetKey(KeyCode.R))
+                    activeAirshipHeightOffset = Mathf.Clamp(activeAirshipHeightOffset + 12f * Time.unscaledDeltaTime, 2f, 80f);
+                if (Input.GetKey(KeyCode.F))
+                    activeAirshipHeightOffset = Mathf.Clamp(activeAirshipHeightOffset - 12f * Time.unscaledDeltaTime, 2f, 80f);
+
+                if (hitSomething)
+                {
+                    placementPoint = hit.point + Vector3.up * activeAirshipHeightOffset;
+                    placementNormal = Vector3.up;
+                    hasPlacementTarget = true;
+                }
+                else
+                {
+                    placementPoint = cam.transform.position + cam.transform.forward * 35f;
+                    placementNormal = Vector3.up;
+                    hasPlacementTarget = true;
+                }
+            }
+            else if (hitSomething)
+            {
+                placementPoint = hit.point;
+                placementNormal = hit.normal;
+                hasPlacementTarget = true;
+            }
+
+            if (hasPlacementTarget)
             {
                 if (ghostRoot != null) ghostRoot.SetActive(true);
                 if (placementRing != null) placementRing.SetActive(true);
 
-                currentHitPoint = hit.point;
-                currentHitNormal = hit.normal;
+                currentHitPoint = placementPoint;
+                currentHitNormal = placementNormal;
 
                 // Rotation adjustment via mouse wheel or Q / E
                 float scroll = Input.mouseScrollDelta.y;
@@ -193,46 +339,53 @@ namespace DaggerfallWorkshop.Game.Networking
 
                 Quaternion rot = Quaternion.Euler(0f, currentFacingAngle, 0f);
 
-                // Position ghost upright on ground
+                // Position ghost upright on ground/water
                 if (ghostRoot != null)
                 {
-                    ghostRoot.transform.position = hit.point + Vector3.up * 0.05f;
+                    ghostRoot.transform.position = placementPoint + Vector3.up * 0.05f;
                     ghostRoot.transform.rotation = rot;
                 }
 
                 // Position placement indicator ring
                 if (placementRing != null)
                 {
-                    placementRing.transform.position = hit.point + Vector3.up * 0.02f;
+                    placementRing.transform.position = placementPoint + Vector3.up * 0.02f;
                     placementRing.transform.rotation = rot;
                 }
 
-                // Placement Validation
-                float slopeAngle = Vector3.Angle(hit.normal, Vector3.up);
-                bool slopeOk = slopeAngle <= MaxWalkableSlopeAngle;
-
-                // Overlap test
-                Vector3 capBottom = hit.point + Vector3.up * 0.25f;
-                Vector3 capTop = hit.point + Vector3.up * 1.6f;
-                Collider[] overlaps = Physics.OverlapCapsule(capBottom, capTop, 0.45f, ~0, QueryTriggerInteraction.Ignore);
-
-                bool isBlocked = false;
-                foreach (var col in overlaps)
+                if (placementMode == RtsPlacementMode.WaterBoat || placementMode == RtsPlacementMode.Airship)
                 {
-                    if (col == null) continue;
-                    if (ghostRoot != null && col.transform.IsChildOf(ghostRoot.transform)) continue;
-                    if (placementRing != null && col.transform.IsChildOf(placementRing.transform)) continue;
-                    if (col.gameObject == hit.collider.gameObject) continue; // Surface being placed upon
-
-                    // Block if intersecting character controllers or physical solids
-                    if (col is CharacterController || col is BoxCollider || col is CapsuleCollider || col is SphereCollider)
-                    {
-                        isBlocked = true;
-                        break;
-                    }
+                    isPositionValid = true;
                 }
+                else
+                {
+                    // Placement Validation for Enemies/NPCs
+                    float slopeAngle = Vector3.Angle(placementNormal, Vector3.up);
+                    bool slopeOk = slopeAngle <= MaxWalkableSlopeAngle;
 
-                isPositionValid = slopeOk && !isBlocked;
+                    // Overlap test
+                    Vector3 capBottom = placementPoint + Vector3.up * 0.25f;
+                    Vector3 capTop = placementPoint + Vector3.up * 1.6f;
+                    Collider[] overlaps = Physics.OverlapCapsule(capBottom, capTop, 0.45f, ~0, QueryTriggerInteraction.Ignore);
+
+                    bool isBlocked = false;
+                    foreach (var col in overlaps)
+                    {
+                        if (col == null) continue;
+                        if (ghostRoot != null && col.transform.IsChildOf(ghostRoot.transform)) continue;
+                        if (placementRing != null && col.transform.IsChildOf(placementRing.transform)) continue;
+                        if (hitSomething && col.gameObject == hit.collider.gameObject) continue; // Surface being placed upon
+
+                        // Block if intersecting character controllers or physical solids
+                        if (col is CharacterController || col is BoxCollider || col is CapsuleCollider || col is SphereCollider)
+                        {
+                            isBlocked = true;
+                            break;
+                        }
+                    }
+
+                    isPositionValid = slopeOk && !isBlocked;
+                }
 
                 // Update visual feedback
                 Color ringCol = isPositionValid ? validColor : invalidColor;
@@ -242,6 +395,10 @@ namespace DaggerfallWorkshop.Game.Networking
                 if (ghostBillboardRenderer != null && ghostBillboardRenderer.material != null)
                 {
                     ghostBillboardRenderer.material.color = ghostCol;
+                }
+                if (boatGhostMaterial != null)
+                {
+                    boatGhostMaterial.color = new Color(ghostCol.r, ghostCol.g, ghostCol.b, 0.45f);
                 }
 
                 // Confirm placement on Left Click
@@ -269,8 +426,37 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private void ConfirmPlacement()
         {
-            Vector3 spawnPos = currentHitPoint + Vector3.up * 0.15f;
             Quaternion spawnRot = Quaternion.Euler(0f, currentFacingAngle, 0f);
+
+            if (placementMode == RtsPlacementMode.WaterBoat)
+            {
+                Vector3 forwardDir = spawnRot * Vector3.forward;
+                if (DMModAbilitiesController.Instance != null)
+                {
+                    DMModAbilitiesController.Instance.SpawnAndSyncBoatAtWorldPosition(currentHitPoint, forwardDir, activeBoatVariant);
+                    DaggerfallUI.Instance?.PlayOneShot(SoundClips.MakeItem);
+                }
+
+                bool boatShiftHeld = Input.GetKey(KeyCode.LeftShift) || Input.GetKey(KeyCode.RightShift);
+                if (!boatShiftHeld)
+                    CancelPlacement();
+                else
+                    DaggerfallUI.AddHUDText($"[RTS Barco] Bote colocado (Variante {activeBoatVariant}). Modo continuo activo (Shift).");
+                return;
+            }
+
+            if (placementMode == RtsPlacementMode.Airship)
+            {
+                if (DMModAbilitiesController.Instance != null)
+                {
+                    DMModAbilitiesController.Instance.SpawnAndSyncAirshipAtWorldPosition(currentHitPoint, spawnRot, activeAirshipSize);
+                    DaggerfallUI.Instance?.PlayOneShot(SoundClips.MakeItem);
+                }
+                CancelPlacement();
+                return;
+            }
+
+            Vector3 spawnPos = currentHitPoint + Vector3.up * 0.15f;
             MobileTypes toSpawn = activeEnemyType;
             float hpMult = activeHpMultiplier;
 
@@ -289,8 +475,120 @@ namespace DaggerfallWorkshop.Game.Networking
             }
             else
             {
-                DaggerfallUI.AddHUDText($"[RTS Spawner] Invocado {toSpawn}. Modo continuo activo (Shift).");
+                DaggerfallUI.AddHUDText($"[RTS Spawner] Invocado {DFUNetworkManager.GetEnemyDisplayName(toSpawn)}. Modo continuo activo (Shift).");
             }
+        }
+
+        private void CreateBoatGhostPreview()
+        {
+            ghostRoot = new GameObject("LocalGhost_WaterBoat");
+
+            Shader ghostShader = Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Color") ?? Shader.Find("Standard");
+            boatGhostMaterial = new Material(ghostShader);
+            boatGhostMaterial.color = new Color(0.35f, 0.95f, 0.55f, 0.45f);
+
+            // Hull body
+            GameObject hull = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(hull.GetComponent<Collider>());
+            hull.transform.SetParent(ghostRoot.transform, false);
+            hull.transform.localPosition = new Vector3(0f, 0.45f, 0f);
+            hull.transform.localScale = new Vector3(2.2f, 0.85f, 5.2f);
+            hull.GetComponent<MeshRenderer>().material = boatGhostMaterial;
+
+            // Pointed bow prow
+            GameObject bow = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(bow.GetComponent<Collider>());
+            bow.transform.SetParent(ghostRoot.transform, false);
+            bow.transform.localPosition = new Vector3(0f, 0.55f, 2.95f);
+            bow.transform.localRotation = Quaternion.Euler(0f, 45f, 0f);
+            bow.transform.localScale = new Vector3(1.55f, 0.8f, 1.55f);
+            bow.GetComponent<MeshRenderer>().material = boatGhostMaterial;
+
+            // Mast
+            GameObject mast = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(mast.GetComponent<Collider>());
+            mast.transform.SetParent(ghostRoot.transform, false);
+            mast.transform.localPosition = new Vector3(0f, 2.6f, 0.4f);
+            mast.transform.localScale = new Vector3(0.18f, 2.4f, 0.18f);
+            mast.GetComponent<MeshRenderer>().material = boatGhostMaterial;
+
+            // Sail preview
+            GameObject sail = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(sail.GetComponent<Collider>());
+            sail.transform.SetParent(ghostRoot.transform, false);
+            sail.transform.localPosition = new Vector3(0f, 3.0f, 0.55f);
+            sail.transform.localScale = new Vector3(2.6f, 2.2f, 0.08f);
+            sail.GetComponent<MeshRenderer>().material = boatGhostMaterial;
+
+            // Large placement ring around boat footprint
+            placementRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(placementRing.GetComponent<Collider>());
+            placementRing.name = "RTS_BoatPlacementRing";
+            placementRing.transform.localScale = new Vector3(4.5f, 0.02f, 4.5f);
+
+            Shader unlitShader = Shader.Find("Unlit/Color") ?? Shader.Find("Standard");
+            ringMaterial = new Material(unlitShader) { color = validColor };
+            placementRing.GetComponent<MeshRenderer>().material = ringMaterial;
+
+            // Bow direction pointer
+            directionPointer = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(directionPointer.GetComponent<Collider>());
+            directionPointer.name = "RTS_BoatDirectionPointer";
+            directionPointer.transform.SetParent(placementRing.transform);
+            directionPointer.transform.localPosition = new Vector3(0f, 0.6f, 0.55f);
+            directionPointer.transform.localScale = new Vector3(0.12f, 0.4f, 0.35f);
+            directionPointer.transform.localRotation = Quaternion.identity;
+
+            pointerMaterial = new Material(unlitShader) { color = new Color(1f, 0.85f, 0.2f, 0.85f) };
+            directionPointer.GetComponent<MeshRenderer>().material = pointerMaterial;
+        }
+
+        private void CreateAirshipGhostPreview(int shipSize)
+        {
+            ghostRoot = new GameObject("LocalGhost_Airship");
+            float scale = shipSize == 1 ? 1.0f : (shipSize == 2 ? 1.8f : 2.6f);
+
+            Shader ghostShader = Shader.Find("Sprites/Default") ?? Shader.Find("Unlit/Color") ?? Shader.Find("Standard");
+            boatGhostMaterial = new Material(ghostShader);
+            boatGhostMaterial.color = new Color(0.45f, 0.85f, 1.0f, 0.45f);
+
+            // Airship hull
+            GameObject hull = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(hull.GetComponent<Collider>());
+            hull.transform.SetParent(ghostRoot.transform, false);
+            hull.transform.localPosition = new Vector3(0f, 1.0f * scale, 0f);
+            hull.transform.localScale = new Vector3(3.4f * scale, 1.6f * scale, 8.5f * scale);
+            hull.GetComponent<MeshRenderer>().material = boatGhostMaterial;
+
+            // Dirigible balloon/envelope above deck
+            GameObject balloon = GameObject.CreatePrimitive(PrimitiveType.Capsule);
+            Destroy(balloon.GetComponent<Collider>());
+            balloon.transform.SetParent(ghostRoot.transform, false);
+            balloon.transform.localPosition = new Vector3(0f, 5.2f * scale, 0f);
+            balloon.transform.localRotation = Quaternion.Euler(90f, 0f, 0f);
+            balloon.transform.localScale = new Vector3(4.2f * scale, 6.0f * scale, 4.2f * scale);
+            balloon.GetComponent<MeshRenderer>().material = boatGhostMaterial;
+
+            // Placement ring projected beneath the airship
+            placementRing = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+            Destroy(placementRing.GetComponent<Collider>());
+            placementRing.name = "RTS_AirshipPlacementRing";
+            placementRing.transform.localScale = new Vector3(7.5f * scale, 0.03f, 7.5f * scale);
+
+            Shader unlitShader = Shader.Find("Unlit/Color") ?? Shader.Find("Standard");
+            ringMaterial = new Material(unlitShader) { color = validColor };
+            placementRing.GetComponent<MeshRenderer>().material = ringMaterial;
+
+            directionPointer = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            Destroy(directionPointer.GetComponent<Collider>());
+            directionPointer.name = "RTS_AirshipDirectionPointer";
+            directionPointer.transform.SetParent(placementRing.transform);
+            directionPointer.transform.localPosition = new Vector3(0f, 0.6f, 0.55f);
+            directionPointer.transform.localScale = new Vector3(0.10f, 0.4f, 0.35f);
+            directionPointer.transform.localRotation = Quaternion.identity;
+
+            pointerMaterial = new Material(unlitShader) { color = new Color(1f, 0.85f, 0.2f, 0.85f) };
+            directionPointer.GetComponent<MeshRenderer>().material = pointerMaterial;
         }
 
         private bool CreateLocalGhostPreview(MobileTypes enemyType)
@@ -405,8 +703,14 @@ namespace DaggerfallWorkshop.Game.Networking
                 fontSize = 12
             };
 
+            string modeTitle = placementMode == RtsPlacementMode.WaterBoat
+                ? $"RTS Barco (Variante {activeBoatVariant})"
+                : (placementMode == RtsPlacementMode.Airship
+                    ? $"RTS Aeronave (Alt: {activeAirshipHeightOffset:F0}m | R/F=Subir/Bajar)"
+                    : $"RTS Spawner ({activeEnemyType})");
+
             GUILayout.Label(
-                $"<color=#FFDF78><b>RTS Spawner ({activeEnemyType}):</b></color> {statusText} | Rueda/Q-E: Rotar | Click Izq: Colocar | Esc: Cancelar",
+                $"<color=#FFDF78><b>{modeTitle}:</b></color> {statusText} | Rueda/Q-E: Rotar | Click Izq: Colocar | Esc: Cancelar",
                 centeredStyle
             );
 

@@ -45,6 +45,7 @@ namespace DaggerfallWorkshop
         public bool isEnemyClass = false;
         public int stockedDate = 0;
         public ulong corpseQuestUID = 0;
+        [System.NonSerialized] public bool suppressedNetworkDespawn = false;
 
         ulong loadID = 0;
         ItemCollection items = new ItemCollection();
@@ -72,6 +73,23 @@ namespace DaggerfallWorkshop
         {
             // Register as Loot object
             ActiveGameObjectDatabase.RegisterLoot(gameObject);
+        }
+
+        private void OnDestroy()
+        {
+            if (loadID != 0)
+                DFUNetworkLootRegistry.Unregister(loadID);
+
+            // Replicate gameplay/mod destruction of dynamic corpses & dropped loot piles (e.g. Corpse Explosion, Reanimate, Deathknell)
+            if (!suppressedNetworkDespawn &&
+                loadID != 0 &&
+                gameObject.scene.isLoaded &&
+                (ContainerType == LootContainerTypes.CorpseMarker || ContainerType == LootContainerTypes.DroppedLoot || customDrop) &&
+                NetworkSession.IsActive &&
+                DFUNetworkManager.Instance != null)
+            {
+                DFUNetworkManager.Instance.NotifyLocalLootDestroyed(loadID, transform.position, ContainerType == LootContainerTypes.CorpseMarker);
+            }
         }
 
         public static int CreateStockedDate(DaggerfallDateTime date)
@@ -377,12 +395,6 @@ namespace DaggerfallWorkshop
                     items.AddItem(item);
                 }
             }
-        }
-
-        private void OnDestroy()
-        {
-            if (loadID != 0)
-                DFUNetworkLootRegistry.Unregister(loadID);
         }
     }
 }

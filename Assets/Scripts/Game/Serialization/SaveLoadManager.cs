@@ -1329,6 +1329,37 @@ namespace DaggerfallWorkshop.Game.Serialization
             // Immediately set date so world is loaded with correct season
             RestoreDateTimeData(saveData.dateAndTime);
 
+            // DFU Multiplayer: When launching a New Campaign with a saved character, redirect
+            // the save's starting map pixel directly to the DM-assigned settlement BEFORE terrain
+            // streams in, avoiding a double overworld load (old save location -> warp -> new town).
+            DaggerfallWorkshop.Game.Networking.CampaignSpawnAssignmentDTO campaignSpawnOverride = null;
+            if (DaggerfallWorkshop.Game.Networking.NetworkSession.IsActive &&
+                DaggerfallWorkshop.Game.Networking.DFUNetworkManager.Instance != null &&
+                DaggerfallWorkshop.Game.Networking.DFUNetworkManager.Instance.pendingNewCampaignSpawnAfterLoad != null &&
+                saveData != null && saveData.playerData != null && saveData.playerData.playerPosition != null)
+            {
+                var pending = DaggerfallWorkshop.Game.Networking.DFUNetworkManager.Instance.pendingNewCampaignSpawnAfterLoad;
+                if (pending.mapPixelX != 0 || pending.mapPixelY != 0)
+                {
+                    campaignSpawnOverride = pending;
+                    DaggerfallWorkshop.Game.Networking.DFUNetworkManager.Instance.pendingNewCampaignSpawnAfterLoad = null;
+
+                    DaggerfallConnect.Utility.DFPosition worldPos =
+                        DaggerfallConnect.Arena2.MapsFile.MapPixelToWorldCoord(pending.mapPixelX, pending.mapPixelY);
+
+                    saveData.playerData.playerPosition.worldPosX = worldPos.X;
+                    saveData.playerData.playerPosition.worldPosZ = worldPos.Y;
+                    saveData.playerData.playerPosition.insideBuilding = false;
+                    saveData.playerData.playerPosition.insideDungeon = false;
+                    saveData.playerData.playerPosition.worldContext = WorldContext.Exterior;
+                    saveData.playerData.playerPosition.worldCompensation = Vector3.zero;
+                    saveData.playerData.playerPosition.exteriorDoors = null;
+                    saveData.playerData.playerPosition.terrainSamplerName = "__DFU_NEW_CAMPAIGN_SPAWN__";
+
+                    Debug.Log($"[DFU Campaign] Direct-spawning saved character outside {pending.locationName} ({pending.regionName}) at ({pending.mapPixelX}, {pending.mapPixelY}) (single-pass load).");
+                }
+            }
+
             // When loading an interior save, restore world compensation height early before initworld
             // Ensures exterior world level is aligned with building height at time of save
             // Only works with floating origin v3 saves and above with both serialized world compensation and context
@@ -1501,6 +1532,14 @@ namespace DaggerfallWorkshop.Game.Serialization
 
             // Raise OnLoad event
             RaiseOnLoadEvent(saveData);
+
+            if (campaignSpawnOverride != null)
+            {
+                string msg = $"[Campaign] Starting outside {campaignSpawnOverride.locationName} ({campaignSpawnOverride.regionName}).";
+                DaggerfallUI.AddHUDText(msg);
+                if (DaggerfallWorkshop.Game.Networking.DMChatController.Instance != null)
+                    DaggerfallWorkshop.Game.Networking.DMChatController.Instance.AddLocalSystemMessage(msg);
+            }
         }
 
         /// <summary>

@@ -148,10 +148,11 @@ namespace DaggerfallWorkshop.Game.Networking
                     animState = 1;
                 }
 
+                bool isInsideCell = netEntity.isInside || netEntity.isInsideDungeon;
                 MsgEntityTransform msg = new MsgEntityTransform
                 {
                     entityId = netEntity.entityId,
-                    position = currentPos,
+                    position = DFUNetworkManager.ToWirePosition(currentPos, isInsideCell),
                     yaw = currentYaw,
                     animState = animState
                 };

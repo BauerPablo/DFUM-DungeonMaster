@@ -345,7 +345,15 @@ namespace DaggerfallWorkshop.Game.Utility
                 OnStartMenu(this, null);
         }
 
-        // Start new character to location specified in INI
+        // Campaign / Multiplayer exterior spawn override for New Campaign launches
+        public bool useCustomStartLocation = false;
+        public int customStartMapPixelX = 0;
+        public int customStartMapPixelY = 0;
+        public bool customStartForceExterior = true;
+        public string customStartLocationName = string.Empty;
+        public string customStartRegionName = string.Empty;
+
+        // Start new character to location specified in INI (or DM Campaign override)
         void StartNewCharacter()
         {
             NewCharacterCleanup();
@@ -364,9 +372,17 @@ namespace DaggerfallWorkshop.Game.Utility
             // Set time tracked in playerEntity
             playerEntity.LastGameMinutes = DaggerfallUnity.Instance.WorldTime.DaggerfallDateTime.ToClassicDaggerfallTime();
 
-            // Get start parameters
-            DFPosition mapPixel = new DFPosition(DaggerfallUnity.Settings.StartCellX, DaggerfallUnity.Settings.StartCellY);
-            bool startInDungeon = DaggerfallUnity.Settings.StartInDungeon;
+            // Get start parameters (DM campaign exterior override takes precedence over INI)
+            bool usingCampaignExteriorStart = useCustomStartLocation && (customStartMapPixelX != 0 || customStartMapPixelY != 0);
+            DFPosition mapPixel = usingCampaignExteriorStart
+                ? new DFPosition(customStartMapPixelX, customStartMapPixelY)
+                : new DFPosition(DaggerfallUnity.Settings.StartCellX, DaggerfallUnity.Settings.StartCellY);
+            bool startInDungeon = usingCampaignExteriorStart
+                ? !customStartForceExterior
+                : DaggerfallUnity.Settings.StartInDungeon;
+
+            // Consume one-shot campaign override so future single-player new games use normal settings
+            useCustomStartLocation = false;
 
             // Read location if any
             DFLocation location = new DFLocation();
@@ -402,7 +418,11 @@ namespace DaggerfallWorkshop.Game.Utility
                     if (streamingWorld)
                     {
                         streamingWorld.TeleportToCoordinates(mapPixel.X, mapPixel.Y);
-                        streamingWorld.SetAutoReposition(StreamingWorld.RepositionMethods.Origin, Vector3.zero);
+                        streamingWorld.SetAutoReposition(
+                            usingCampaignExteriorStart
+                                ? StreamingWorld.RepositionMethods.DirectionFromStartMarker
+                                : StreamingWorld.RepositionMethods.Origin,
+                            Vector3.zero);
                         streamingWorld.suppressWorld = false;
                     }
                 }
@@ -438,8 +458,9 @@ namespace DaggerfallWorkshop.Game.Utility
 
             lastStartMethod = StartMethods.NewCharacter;
 
-            // Start main quest
-            QuestMachine.Instance.StartQuest("_TUTOR__");
+            // Start main quest (skip dungeon tutorial if spawning directly at a DM campaign exterior settlement)
+            if (!usingCampaignExteriorStart)
+                QuestMachine.Instance.StartQuest("_TUTOR__");
             QuestMachine.Instance.StartQuest("_BRISIEN");
 
             // Launch startup optional quest

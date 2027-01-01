@@ -130,7 +130,7 @@ namespace DaggerfallWorkshop.Game.Networking
                 mobileType = mobileType,
                 mobileGender = mobileGender,
                 reaction = reaction,
-                position = transform.position,
+                position = DFUNetworkManager.ToWirePosition(transform.position, inside || insideDungeon),
                 rotation = transform.rotation,
                 loadID = loadID,
                 isInside = inside,

@@ -62,7 +62,8 @@ namespace DaggerfallWorkshop.Game.Networking
             "Quests & Diálogos",
             "Loot & Forja",
             "Party & DM",
-            "Eventos & Justicia"
+            "Eventos & Justicia",
+            "Clima & Calorías"
         };
         private Vector2 ttrpgSuiteScrollPos = Vector2.zero;
 
@@ -233,8 +234,23 @@ namespace DaggerfallWorkshop.Game.Networking
         private DaggerfallPartyVoteWindow partyVoteWindow = null;
         private Dictionary<int, string> currentVoteMemberStatuses = new Dictionary<int, string>(); // connId -> "Yes" | "Pending" | "No"
         private bool localClientHasVoted = false;
+        private int lastPartyVoteHotkeyFrame = -1;
         private float currentVoteBroadcastTimer = 0f;
         private const float VoteBroadcastInterval = 0.5f;
+
+        public bool IsAwaitingLocalPartyVote => partyVoteWindow != null && !localClientHasVoted;
+
+        public void NotifyPartyVoteHotkeyConsumed()
+        {
+            lastPartyVoteHotkeyFrame = Time.frameCount;
+        }
+
+        public bool HasActiveUnvotedPartyPrompt()
+        {
+            return IsAwaitingLocalPartyVote ||
+                   Time.frameCount == lastPartyVoteHotkeyFrame ||
+                   (DaggerfallUI.UIManager != null && DaggerfallUI.UIManager.TopWindow is DaggerfallPartyVoteWindow);
+        }
 
         // Custom vote payload
         private int voteIntParam1 = 0;
@@ -326,6 +342,18 @@ namespace DaggerfallWorkshop.Game.Networking
             if (GetComponent<DFUPlayerLifecycleController>() == null)
             {
                 gameObject.AddComponent<DFUPlayerLifecycleController>();
+            }
+            if (GetComponent<DFUWorldPropSyncController>() == null)
+            {
+                gameObject.AddComponent<DFUWorldPropSyncController>();
+            }
+            if (GetComponent<DMModAbilitiesController>() == null)
+            {
+                gameObject.AddComponent<DMModAbilitiesController>();
+            }
+            if (GetComponent<HandheldLightController>() == null)
+            {
+                gameObject.AddComponent<HandheldLightController>();
             }
             DMDiceTrayController.OnDiceRollCompleted += HandleDiceRollCompleted;
             DaggerfallActionDoor.OnDoorStateChanged += OnLocalDoorStateChanged;
@@ -470,6 +498,9 @@ namespace DaggerfallWorkshop.Game.Networking
                     }
                 }
             }
+
+            // Local Roleplay Sit Toggle: press 'X' in 3D world when no UI/chat/console is open
+            UpdateLocalPlayerSitInput();
 
             if (showTtrpgSuite || showDebugGui || showDmGui || showLootGui || showQuestGui || showPlayerInteractionWindow || showTradeWindow || showTradeInvitePrompt)
             {
@@ -616,6 +647,72 @@ namespace DaggerfallWorkshop.Game.Networking
         }
 
         /// <summary>
+        /// Normalizes a local Unity scene exterior position into a floating-origin-invariant wire coordinate
+        /// anchored to global map pixel (500, 250) with WorldCompensation removed. Interior/dungeon positions pass through unchanged.
+        /// </summary>
+        public static Vector3 NormalizeExteriorPositionForWire(Vector3 localPos, bool isInside, DFPosition mapOrigin, Vector3 worldCompensation)
+        {
+            if (isInside || mapOrigin == null || (mapOrigin.X == 0 && mapOrigin.Y == 0))
+                return localPos;
+            double scale = (double)(DaggerfallConnect.Arena2.MapsFile.WorldMapTerrainDim * MeshReader.GlobalScale);
+            double shiftX = (mapOrigin.X - 500) * scale;
+            double shiftZ = -(mapOrigin.Y - 250) * scale;
+            return new Vector3(
+                (float)((double)localPos.x - worldCompensation.x + shiftX),
+                (float)((double)localPos.y - worldCompensation.y),
+                (float)((double)localPos.z - worldCompensation.z + shiftZ));
+        }
+
+        /// <summary>
+        /// Denormalizes a floating-origin-invariant wire coordinate back into the receiving peer's local Unity scene space
+        /// using the receiver's StreamingWorld.MapOrigin and StreamingWorld.WorldCompensation.
+        /// </summary>
+        public static Vector3 DenormalizeExteriorPositionFromWire(Vector3 wirePos, bool isInside, DFPosition mapOrigin, Vector3 worldCompensation)
+        {
+            if (isInside || mapOrigin == null || (mapOrigin.X == 0 && mapOrigin.Y == 0))
+                return wirePos;
+            double scale = (double)(DaggerfallConnect.Arena2.MapsFile.WorldMapTerrainDim * MeshReader.GlobalScale);
+            double shiftX = (mapOrigin.X - 500) * scale;
+            double shiftZ = -(mapOrigin.Y - 250) * scale;
+            return new Vector3(
+                (float)((double)wirePos.x - shiftX + worldCompensation.x),
+                (float)((double)wirePos.y + worldCompensation.y),
+                (float)((double)wirePos.z - shiftZ + worldCompensation.z));
+        }
+
+        public static Vector3 ToWirePosition(Vector3 localPos, bool isInside)
+        {
+            if (isInside || !GameManager.HasInstance || GameManager.Instance.StreamingWorld == null)
+                return localPos;
+
+            StreamingWorld sw = GameManager.Instance.StreamingWorld;
+            DFPosition origin = sw.MapOrigin;
+            if (origin == null || (origin.X == 0 && origin.Y == 0))
+                return localPos;
+
+            return NormalizeExteriorPositionForWire(localPos, false, origin, sw.WorldCompensation);
+        }
+
+        public static Vector3 FromWirePosition(Vector3 wirePos, bool isInside)
+        {
+            if (isInside || !GameManager.HasInstance || GameManager.Instance.StreamingWorld == null)
+                return wirePos;
+
+            StreamingWorld sw = GameManager.Instance.StreamingWorld;
+            DFPosition origin = sw.MapOrigin;
+            if (origin == null || (origin.X == 0 && origin.Y == 0))
+                return wirePos;
+
+            return DenormalizeExteriorPositionFromWire(wirePos, false, origin, sw.WorldCompensation);
+        }
+
+        private static MsgPlayerProfile ToLocalPlayerProfile(MsgPlayerProfile wireProfile)
+        {
+            wireProfile.position = FromWirePosition(wireProfile.position, wireProfile.isInside || wireProfile.isInsideDungeon);
+            return wireProfile;
+        }
+
+        /// <summary>
         /// Ensures a Transport (defaulting to KcpTransport) is attached, assigned, and configured
         /// with a generous timeout that survives heavy modded 3D world loads (Tier 1/2/3 .dfmod packs).
         /// </summary>
@@ -704,6 +801,10 @@ namespace DaggerfallWorkshop.Game.Networking
         /// </summary>
         public bool StartHosting(ushort port = 7777, string hostAddress = null)
         {
+            if (NetworkServer.active || NetworkClient.active)
+            {
+                DisconnectSession();
+            }
             DFUNetworkSerializerBootstrap.EnsureInitialized();
             EnsureTransportConfigured();
             defaultPort = port;
@@ -732,6 +833,10 @@ namespace DaggerfallWorkshop.Game.Networking
         /// </summary>
         public void ConnectToServer(string hostAddress, ushort port = 7777)
         {
+            if (NetworkServer.active || NetworkClient.active)
+            {
+                DisconnectSession();
+            }
             DFUNetworkSerializerBootstrap.EnsureInitialized();
             EnsureTransportConfigured();
             defaultPort = port;
@@ -845,13 +950,16 @@ namespace DaggerfallWorkshop.Game.Networking
             {
                 StopHost();
             }
-            else if (NetworkClient.active)
+            else
             {
-                StopClient();
-            }
-            else if (NetworkServer.active)
-            {
-                StopServer();
+                if (NetworkClient.active)
+                {
+                    StopClient();
+                }
+                if (NetworkServer.active)
+                {
+                    StopServer();
+                }
             }
 
             if (currentDmEntityMode == DMEntityMode.SpectatorSpirit)
@@ -882,6 +990,10 @@ namespace DaggerfallWorkshop.Game.Networking
             NetworkServer.RegisterHandler<MsgRequestLootSync>(OnServerReceiveRequestLootSync);
             NetworkServer.RegisterHandler<MsgLootTakeItem>(OnServerReceiveLootTakeItem);
             NetworkServer.RegisterHandler<MsgLootDropItem>(OnServerReceiveLootDropItem);
+            NetworkServer.RegisterHandler<MsgSpawnLoot>(OnServerReceiveSpawnLoot);
+            NetworkServer.RegisterHandler<MsgDespawnLoot>(OnServerReceiveDespawnLoot);
+            NetworkServer.RegisterHandler<MsgWorldImpactVfx>(OnServerReceiveWorldImpactVfx);
+            NetworkServer.RegisterHandler<MsgClientRequestAllySpawn>(OnServerReceiveAllySpawnRequest);
             NetworkServer.RegisterHandler<MsgPartyRestVoteRequest>(OnServerReceivePartyRestVoteRequest);
             NetworkServer.RegisterHandler<MsgPartyRestVoteResponse>(OnServerReceivePartyRestVoteResponse);
             NetworkServer.RegisterHandler<MsgPartyVoteRequest>(OnServerReceivePartyVoteRequest);
@@ -911,6 +1023,7 @@ namespace DaggerfallWorkshop.Game.Networking
             NetworkServer.RegisterHandler<MsgRequestDoorSync>(OnServerReceiveRequestDoorSync);
             GameManager.OnEnemySpawn += OnServerEnemySpawned;
             WeatherManager.OnWeatherChange += OnServerWeatherChanged;
+            NetworkServer.RegisterHandler<MsgWeatherSync>(OnServerReceiveClientWeatherRequest);
             worldTimeSyncTimer = 0f;
             if (DaggerfallUnity.Instance != null && DaggerfallUnity.Instance.WorldTime != null)
                 lastBroadcastTimeInSeconds = DaggerfallUnity.Instance.WorldTime.Now.ToSeconds();
@@ -919,6 +1032,9 @@ namespace DaggerfallWorkshop.Game.Networking
             DMDiceTrayController.Instance?.RegisterNetworkHandlers();
             DMChatController.Instance?.RegisterNetworkHandlers();
             DFUModSyncController.Instance?.RegisterNetworkHandlers();
+            DFUWorldPropSyncController.Instance?.RegisterNetworkHandlers();
+            DMModAbilitiesController.Instance?.RegisterNetworkHandlers();
+            HandheldLightController.Instance?.RegisterNetworkHandlers();
 
             MsgPlayerProfile hostProfile = BuildLocalPlayerProfile(0);
             connectedPlayerProfiles[0] = hostProfile;
@@ -932,6 +1048,7 @@ namespace DaggerfallWorkshop.Game.Networking
         {
             GameManager.OnEnemySpawn -= OnServerEnemySpawned;
             WeatherManager.OnWeatherChange -= OnServerWeatherChanged;
+            NetworkServer.UnregisterHandler<MsgWeatherSync>();
             NetworkServer.UnregisterHandler<MsgPlayerProfile>();
             NetworkServer.UnregisterHandler<MsgPlayerTransform>();
             NetworkServer.UnregisterHandler<MsgPlayerTransition>();
@@ -941,7 +1058,14 @@ namespace DaggerfallWorkshop.Game.Networking
             DMDiceTrayController.Instance?.UnregisterNetworkHandlers();
             DMChatController.Instance?.UnregisterNetworkHandlers();
             DFUModSyncController.Instance?.UnregisterNetworkHandlers();
+            DFUWorldPropSyncController.Instance?.UnregisterNetworkHandlers();
+            DMModAbilitiesController.Instance?.UnregisterNetworkHandlers();
+            HandheldLightController.Instance?.UnregisterNetworkHandlers();
             NetworkServer.UnregisterHandler<MsgLootDropItem>();
+            NetworkServer.UnregisterHandler<MsgSpawnLoot>();
+            NetworkServer.UnregisterHandler<MsgDespawnLoot>();
+            NetworkServer.UnregisterHandler<MsgWorldImpactVfx>();
+            NetworkServer.UnregisterHandler<MsgClientRequestAllySpawn>();
             NetworkServer.UnregisterHandler<MsgPartyRestVoteRequest>();
             NetworkServer.UnregisterHandler<MsgPartyRestVoteResponse>();
             NetworkServer.UnregisterHandler<MsgPartyVoteRequest>();
@@ -985,6 +1109,7 @@ namespace DaggerfallWorkshop.Game.Networking
             showTradeInvitePrompt = false;
             ResetTradeOfferState();
             DestroyAllRemotePlayerPuppets();
+            nextPuppetRecoveryLogTime.Clear();
             ClearPlayerEntities();
             DFUNetworkRegistry.Clear();
             DFUNetworkLootRegistry.Clear();
@@ -1004,8 +1129,11 @@ namespace DaggerfallWorkshop.Game.Networking
             // Inform client of its assigned connection ID
             conn.Send(new MsgPlayerInit { assignedConnectionId = conn.connectionId });
 
-            // Synchronize existing authoritative entities and loot to newly connected client
+            // Synchronize existing authoritative entities, loot, and Tier 3 world props to newly connected client
             SyncExistingEntitiesToClient(conn);
+            DFUWorldPropSyncController.Instance?.SendAllPropsToClient(conn);
+            DMModAbilitiesController.Instance?.OnClientConnectedToServer(conn);
+            HandheldLightController.Instance?.OnClientConnectedToServer(conn);
 
             // Send all registered player profiles to newly connected client
             foreach (var kvp in connectedPlayerProfiles)
@@ -1097,7 +1225,9 @@ namespace DaggerfallWorkshop.Game.Networking
         public override void OnServerDisconnect(NetworkConnection conn)
         {
             connectedClients.Remove(conn);
+            nextPuppetRecoveryLogTime.Remove(conn.connectionId);
             DFUModSyncController.Instance?.OnClientDisconnectedFromServer(conn.connectionId);
+            DMModAbilitiesController.Instance?.OnClientDisconnectedFromServer(conn.connectionId);
             pendingArrestPrompts.Remove(conn.connectionId);
             ClearCrimeConnection(conn.connectionId);
             if (isRestVoteActive)
@@ -1151,8 +1281,11 @@ namespace DaggerfallWorkshop.Game.Networking
             NetworkClient.RegisterHandler<MsgLootSync>(OnClientReceiveLootSync);
             NetworkClient.RegisterHandler<MsgSpawnLoot>(OnClientReceiveSpawnLoot);
             NetworkClient.RegisterHandler<MsgDespawnLoot>(OnClientReceiveDespawnLoot);
+            NetworkClient.RegisterHandler<MsgWorldImpactVfx>(OnClientReceiveWorldImpactVfx);
             NetworkClient.RegisterHandler<MsgWorldTimeSync>(OnClientReceiveWorldTimeSync);
             NetworkClient.RegisterHandler<MsgWeatherSync>(OnClientReceiveWeatherSync);
+            WeatherManager.OnWeatherChange -= OnClientLocalWeatherChanged;
+            WeatherManager.OnWeatherChange += OnClientLocalWeatherChanged;
             NetworkClient.RegisterHandler<MsgPartyRestNotification>(OnClientReceivePartyRestNotification);
             NetworkClient.RegisterHandler<MsgPartyRestVotePrompt>(OnClientReceivePartyRestVotePrompt);
             NetworkClient.RegisterHandler<MsgPartyRestVoteResult>(OnClientReceivePartyRestVoteResult);
@@ -1199,6 +1332,9 @@ namespace DaggerfallWorkshop.Game.Networking
             DMDiceTrayController.Instance?.RegisterNetworkHandlers();
             DMChatController.Instance?.RegisterNetworkHandlers();
             DFUModSyncController.Instance?.RegisterNetworkHandlers();
+            DFUWorldPropSyncController.Instance?.RegisterNetworkHandlers();
+            DMModAbilitiesController.Instance?.RegisterNetworkHandlers();
+            HandheldLightController.Instance?.RegisterNetworkHandlers();
         }
 
         public override void OnStopClient()
@@ -1217,8 +1353,10 @@ namespace DaggerfallWorkshop.Game.Networking
             NetworkClient.UnregisterHandler<MsgLootSync>();
             NetworkClient.UnregisterHandler<MsgSpawnLoot>();
             NetworkClient.UnregisterHandler<MsgDespawnLoot>();
+            NetworkClient.UnregisterHandler<MsgWorldImpactVfx>();
             NetworkClient.UnregisterHandler<MsgWorldTimeSync>();
             NetworkClient.UnregisterHandler<MsgWeatherSync>();
+            WeatherManager.OnWeatherChange -= OnClientLocalWeatherChanged;
             NetworkClient.UnregisterHandler<MsgPartyRestNotification>();
             NetworkClient.UnregisterHandler<MsgPartyRestVotePrompt>();
             NetworkClient.UnregisterHandler<MsgPartyRestVoteResult>();
@@ -1265,6 +1403,9 @@ namespace DaggerfallWorkshop.Game.Networking
             DMDiceTrayController.Instance?.UnregisterNetworkHandlers();
             DMChatController.Instance?.UnregisterNetworkHandlers();
             DFUModSyncController.Instance?.UnregisterNetworkHandlers();
+            DFUWorldPropSyncController.Instance?.UnregisterNetworkHandlers();
+            DMModAbilitiesController.Instance?.UnregisterNetworkHandlers();
+            HandheldLightController.Instance?.UnregisterNetworkHandlers();
             DFUModSyncController.Instance?.RestoreLocalModSettings();
             activeDialogueBubbles.Clear();
             ClosePartyVoteWindow();
@@ -1279,6 +1420,7 @@ namespace DaggerfallWorkshop.Game.Networking
             partyRestHours = 0;
             DestroyClientProxies();
             DestroyAllRemotePlayerPuppets();
+            nextPuppetRecoveryLogTime.Clear();
             DFUNetworkLootRegistry.Clear();
             DFUNetworkDoorRegistry.Clear();
             clientLocallyKilledCivilians.Clear();
@@ -1304,13 +1446,10 @@ namespace DaggerfallWorkshop.Game.Networking
             // Pure clients must never retain local offline single-player enemies
             if (!NetworkSession.IsHost)
             {
-                localConnectionId = -1; // Wait for server MsgPlayerInit assignment
+                localConnectionId = -1; // Wait for server MsgPlayerInit assignment before sending profile or lobby updates
                 PurgeLocalSceneEnemies();
-                if (NetworkClient.isConnected && NetworkClient.connection != null)
+                if (NetworkClient.isConnected && NetworkClient.connection != null && IsInActive3DWorld())
                 {
-                    MsgPlayerProfile myProfile = BuildLocalPlayerProfile(-1);
-                    NetworkClient.Send(myProfile);
-                    SendLocalLobbyUpdate();
                     RequestDoorStateCatchup();
                 }
             }
@@ -1344,6 +1483,11 @@ namespace DaggerfallWorkshop.Game.Networking
             if (netEntity == null)
             {
                 netEntity = go.AddComponent<NativeNetworkEntity>();
+            }
+            else if (netEntity.entityId != Guid.Empty && DFUNetworkRegistry.TryGetEntity(netEntity.entityId, out _))
+            {
+                // Already registered & broadcasted (e.g., via GameObjectHelper.CreateEnemy -> RaiseOnEnemySpawnEvent)
+                return;
             }
 
             SetupDemoEnemy setup = go.GetComponent<SetupDemoEnemy>();
@@ -1488,6 +1632,7 @@ namespace DaggerfallWorkshop.Game.Networking
             }
 
             LogSpawn($"[DFU Spawn] Client received MsgSpawnEnemy: {msg.entityName} (GUID: {msg.entityId})");
+            msg.position = FromWirePosition(msg.position, msg.isInside || msg.isInsideDungeon);
             GameObject proxy = GameObjectHelper.CreateClientEnemyProxy(msg);
             if (proxy != null)
             {
@@ -1670,11 +1815,137 @@ namespace DaggerfallWorkshop.Game.Networking
         public Dictionary<int, MsgPlayerProfile> ConnectedPlayerProfiles => connectedPlayerProfiles;
         public readonly Dictionary<int, NativePlayerPuppet> remotePlayerPuppets = new Dictionary<int, NativePlayerPuppet>();
         public Dictionary<int, NativePlayerPuppet> RemotePlayerPuppets => remotePlayerPuppets;
+        private readonly Dictionary<int, float> nextPuppetRecoveryLogTime = new Dictionary<int, float>();
 
         private float playerStreamTimer = 0f;
         private Vector3 lastLocalPlayerPos;
         private float lastLocalPlayerYaw;
         private bool lastLocalPlayerCrouching;
+        private bool lastLocalPlayerSitting;
+        private byte lastLocalPlayerMountState;
+        private byte lastLocalPlayerWildshapeForm;
+        private byte lastLocalPlayerLightSourceType;
+        private bool suppressClientWeatherEcho = false;
+        private bool? cachedWeathermancerEnabled;
+        public bool localPlayerIsSitting = false;
+        private float sitCameraOffset = 0f;
+
+        /// <summary>
+        /// Toggles seated roleplay posture for the local player (synchronized to all remote puppets).
+        /// Automatically cancels upon moving, jumping, crouching, attacking, or mounting.
+        /// </summary>
+        public void ToggleLocalPlayerSit()
+        {
+            if (!IsInActive3DWorld())
+                return;
+
+            if (DFUPlayerLifecycleController.Instance != null && DFUPlayerLifecycleController.Instance.IsDowned)
+                return;
+
+            if (FreeCamController.Instance != null && FreeCamController.Instance.IsActive)
+                return;
+
+            PlayerMotor motor = GameManager.Instance != null ? GameManager.Instance.PlayerMotor : null;
+            if (motor == null)
+                return;
+
+            if (!localPlayerIsSitting)
+            {
+                if (motor.IsRiding || motor.IsSwimming || motor.IsClimbing || motor.IsLevitating || !motor.IsGrounded)
+                {
+                    DaggerfallUI.AddHUDText("You must be standing on solid ground to sit.");
+                    return;
+                }
+                if (motor.IsCrouching)
+                    motor.IsCrouching = false;
+
+                localPlayerIsSitting = true;
+                DaggerfallUI.AddHUDText("Sitting down. (Press X or move to stand up)");
+            }
+            else
+            {
+                localPlayerIsSitting = false;
+                DaggerfallUI.AddHUDText("Standing up.");
+            }
+        }
+
+        private void UpdateLocalPlayerSitInput()
+        {
+            if (!IsInActive3DWorld())
+            {
+                localPlayerIsSitting = false;
+                return;
+            }
+
+            bool uiBlocking =
+                (DaggerfallUI.UIManager != null && DaggerfallUI.UIManager.WindowCount > 0) ||
+                (DMChatController.Instance != null && DMChatController.Instance.IsChatOpen) ||
+                GameManager.IsGamePaused ||
+                showTtrpgSuite || showDebugGui || showDmGui || showLootGui || showQuestGui || showPlayerInteractionWindow || showTradeWindow;
+
+            if (!uiBlocking && Input.GetKeyDown(KeyCode.X) && !Input.GetKey(KeyCode.LeftControl) && !Input.GetKey(KeyCode.RightControl))
+            {
+                ToggleLocalPlayerSit();
+            }
+
+            if (localPlayerIsSitting)
+            {
+                PlayerMotor motor = GameManager.Instance != null ? GameManager.Instance.PlayerMotor : null;
+                bool movedOrActed =
+                    (InputManager.Instance != null && (
+                        Mathf.Abs(InputManager.Instance.Horizontal) > 0.1f ||
+                        Mathf.Abs(InputManager.Instance.Vertical) > 0.1f ||
+                        InputManager.Instance.ActionStarted(InputManager.Actions.Jump) ||
+                        InputManager.Instance.ActionStarted(InputManager.Actions.Crouch))) ||
+                    (motor != null && (motor.IsCrouching || motor.IsRiding || motor.IsSwimming || motor.IsClimbing || !motor.IsGrounded)) ||
+                    (GameManager.Instance.WeaponManager != null && GameManager.Instance.WeaponManager.ScreenWeapon != null && GameManager.Instance.WeaponManager.ScreenWeapon.IsAttacking()) ||
+                    (DFUPlayerLifecycleController.Instance != null && DFUPlayerLifecycleController.Instance.IsDowned);
+
+                if (movedOrActed)
+                {
+                    localPlayerIsSitting = false;
+                }
+            }
+        }
+
+        public override void LateUpdate()
+        {
+            base.LateUpdate();
+
+            // Smoothly adjust local first-person camera eye height by exact delta while sitting
+            // (zero drift whether HeadBobber is enabled or disabled, and never fights PlayerHeightChanger)
+            float targetOffset = localPlayerIsSitting ? -0.42f : 0f;
+            if (Mathf.Abs(sitCameraOffset - targetOffset) > 0.001f)
+            {
+                float prevOffset = sitCameraOffset;
+                sitCameraOffset = Mathf.Lerp(sitCameraOffset, targetOffset, Time.deltaTime * 10f);
+                if (Mathf.Abs(sitCameraOffset - targetOffset) < 0.002f)
+                    sitCameraOffset = targetOffset;
+
+                float delta = sitCameraOffset - prevOffset;
+                if (Mathf.Abs(delta) > 0.0001f &&
+                    GameManager.Instance != null &&
+                    GameManager.Instance.MainCamera != null &&
+                    (FreeCamController.Instance == null || !FreeCamController.Instance.IsActive))
+                {
+                    Transform camT = GameManager.Instance.MainCamera.transform;
+                    Vector3 lp = camT.localPosition;
+                    lp.y += delta;
+                    camT.localPosition = lp;
+
+                    if (GameManager.Instance.PlayerObject != null)
+                    {
+                        HeadBobber bobber = GameManager.Instance.PlayerObject.GetComponent<HeadBobber>();
+                        if (bobber != null)
+                        {
+                            Vector3 rest = bobber.RestPos;
+                            rest.y += delta;
+                            bobber.RestPos = rest;
+                        }
+                    }
+                }
+            }
+        }
         private bool lastLocalPlayerAttacking;
         private int lastLocalPlayerWeaponType;
         private bool lastLocalPlayerInside;
@@ -1683,6 +1954,51 @@ namespace DaggerfallWorkshop.Game.Networking
         private bool lastLocalPlayerInvisible;
         private float playerHeartbeatTimer = 0f;
         private bool isSyncingTransition = false;
+
+        private byte DetectLocalMountState()
+        {
+            if (GameManager.Instance == null)
+                return 0;
+
+            TransportManager tm = GameManager.Instance.TransportManager;
+            if (tm != null)
+            {
+                if (tm.TransportMode == TransportModes.Horse)
+                    return 1;
+                if (tm.TransportMode == TransportModes.Cart)
+                    return 2;
+                if (tm.TransportMode == TransportModes.Ship || tm.IsOnShip())
+                    return 3;
+            }
+
+            // Detect Tier 3 mods directly via cached reflection (Dragon Rider, Airships, Come Sail Away)
+            if (DMModAbilitiesController.Instance != null)
+            {
+                byte modMount = DMModAbilitiesController.Instance.DetectTier3ModMountState();
+                if (modMount != 0)
+                    return modMount;
+            }
+
+            // Detect Tier 3 Dragon Rider or Airships mod vehicles cleanly by player hierarchy / nearby rideable parent
+            GameObject player = GameManager.Instance.PlayerObject;
+            if (player != null)
+            {
+                Transform p = player.transform.parent;
+                while (p != null)
+                {
+                    string pn = p.name.ToLowerInvariant();
+                    if (pn.Contains("dragon"))
+                        return 4;
+                    if (pn.Contains("airship"))
+                        return 5;
+                    if (pn.Contains("ship") || pn.Contains("boat") || pn.Contains("sail"))
+                        return 3;
+                    p = p.parent;
+                }
+            }
+
+            return 0;
+        }
 
         private void StreamLocalPlayerTransform()
         {
@@ -1701,6 +2017,10 @@ namespace DaggerfallWorkshop.Game.Networking
             float currentYaw = player.transform.eulerAngles.y;
 
             bool isCrouching = GameManager.Instance.PlayerMotor != null && GameManager.Instance.PlayerMotor.IsCrouching;
+            bool isSitting = localPlayerIsSitting && !isCrouching;
+            byte mountState = DetectLocalMountState();
+            byte wildshapeForm = DMModAbilitiesController.Instance != null ? DMModAbilitiesController.Instance.DetectLocalWildshapeForm() : (byte)0;
+            byte lightSourceType = HandheldLightController.DetectLocalLightSourceKind();
             bool isAttacking = GameManager.Instance.WeaponManager != null && GameManager.Instance.WeaponManager.ScreenWeapon != null && GameManager.Instance.WeaponManager.ScreenWeapon.IsAttacking();
             int weaponType = (int)(GameManager.Instance.WeaponManager != null && GameManager.Instance.WeaponManager.ScreenWeapon != null ? GameManager.Instance.WeaponManager.ScreenWeapon.WeaponType : WeaponTypes.None);
 
@@ -1712,7 +2032,7 @@ namespace DaggerfallWorkshop.Game.Networking
 
             bool posChanged = Vector3.Distance(currentPos, lastLocalPlayerPos) > 0.02f;
             bool rotChanged = Mathf.Abs(Mathf.DeltaAngle(currentYaw, lastLocalPlayerYaw)) > 1.5f;
-            bool actionChanged = (isCrouching != lastLocalPlayerCrouching) || (isAttacking != lastLocalPlayerAttacking);
+            bool actionChanged = (isCrouching != lastLocalPlayerCrouching) || (isSitting != lastLocalPlayerSitting) || (mountState != lastLocalPlayerMountState) || (wildshapeForm != lastLocalPlayerWildshapeForm) || (lightSourceType != lastLocalPlayerLightSourceType) || (isAttacking != lastLocalPlayerAttacking);
             bool cellChanged = (isInside != lastLocalPlayerInside) || (isInsideDungeon != lastLocalPlayerInsideDungeon) || (buildingKey != lastLocalPlayerBuildingKey);
             bool invisChanged = (isInvisible != lastLocalPlayerInvisible);
             bool heartbeat = playerHeartbeatTimer >= 0.5f;
@@ -1723,6 +2043,10 @@ namespace DaggerfallWorkshop.Game.Networking
                 lastLocalPlayerPos = currentPos;
                 lastLocalPlayerYaw = currentYaw;
                 lastLocalPlayerCrouching = isCrouching;
+                lastLocalPlayerSitting = isSitting;
+                lastLocalPlayerMountState = mountState;
+                lastLocalPlayerWildshapeForm = wildshapeForm;
+                lastLocalPlayerLightSourceType = lightSourceType;
                 lastLocalPlayerAttacking = isAttacking;
                 lastLocalPlayerWeaponType = weaponType;
                 lastLocalPlayerInside = isInside;
@@ -1735,10 +2059,14 @@ namespace DaggerfallWorkshop.Game.Networking
                 MsgPlayerTransform msg = new MsgPlayerTransform
                 {
                     connectionId = NetworkSession.IsHost ? 0 : localConnectionId,
-                    position = currentPos,
+                    position = ToWirePosition(currentPos, isInside || isInsideDungeon),
                     yaw = currentYaw,
                     isMoving = isMoving,
                     isCrouching = isCrouching,
+                    isSitting = isSitting,
+                    mountState = mountState,
+                    wildshapeForm = wildshapeForm,
+                    lightSourceType = lightSourceType,
                     isAttacking = isAttacking,
                     weaponType = weaponType,
                     isInside = isInside,
@@ -1815,7 +2143,7 @@ namespace DaggerfallWorkshop.Game.Networking
                 gender = gender,
                 careerName = career,
                 raceName = race,
-                position = pos,
+                position = ToWirePosition(pos, isInside || isInsideDungeon),
                 yaw = yaw,
                 isInside = isInside,
                 isInsideDungeon = isInsideDungeon,
@@ -1836,22 +2164,38 @@ namespace DaggerfallWorkshop.Game.Networking
                 return;
             }
 
+            MsgPlayerProfile localProfile = ToLocalPlayerProfile(profile);
+
             if (remotePlayerPuppets.ContainsKey(profile.connectionId))
             {
-                if (remotePlayerPuppets[profile.connectionId] != null)
+                NativePlayerPuppet existing = remotePlayerPuppets[profile.connectionId];
+                if (existing != null)
                 {
-                    remotePlayerPuppets[profile.connectionId].Initialize(profile);
-                    Transform existingBestParent = GameObjectHelper.GetBestPuppetParent();
-                    if (existingBestParent != null && remotePlayerPuppets[profile.connectionId].transform.parent != existingBestParent)
-                        remotePlayerPuppets[profile.connectionId].transform.SetParent(existingBestParent, true);
-                    remotePlayerPuppets[profile.connectionId].gameObject.SetActive(true);
-                    return;
+                    bool visualIdentityChanged =
+                        !string.Equals(existing.careerName ?? string.Empty, localProfile.careerName ?? string.Empty, StringComparison.OrdinalIgnoreCase) ||
+                        existing.gender != localProfile.gender;
+
+                    if (!visualIdentityChanged)
+                    {
+                        existing.Initialize(localProfile);
+                        Transform existingBestParent = GameObjectHelper.GetBestPuppetParent();
+                        if (existingBestParent != null && existing.transform.parent != existingBestParent)
+                            existing.transform.SetParent(existingBestParent, true);
+                        existing.gameObject.SetActive(true);
+                        return;
+                    }
+
+                    // Class or gender changed since initial lobby/placeholder spawn: rebuild proxy so standing + crouch/sit sprites match!
+                    DaggerfallEntityBehaviour oldEntity = existing.GetComponent<DaggerfallEntityBehaviour>();
+                    if (oldEntity != null)
+                        UnregisterPlayerEntity(oldEntity);
+                    Destroy(existing.gameObject);
                 }
                 remotePlayerPuppets.Remove(profile.connectionId);
             }
 
             LogEntity($"[DFU Player] Spawning remote player avatar for '{profile.playerName}' (ConnId: {profile.connectionId})");
-            GameObject puppetGo = GameObjectHelper.CreateRemotePlayerProxy(profile);
+            GameObject puppetGo = GameObjectHelper.CreateRemotePlayerProxy(localProfile);
             if (puppetGo != null)
             {
                 NativePlayerPuppet puppet = puppetGo.GetComponent<NativePlayerPuppet>();
@@ -1867,6 +2211,7 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private void DespawnRemotePlayerPuppet(int connectionId)
         {
+            nextPuppetRecoveryLogTime.Remove(connectionId);
             if (remotePlayerPuppets.TryGetValue(connectionId, out NativePlayerPuppet puppet))
             {
                 remotePlayerPuppets.Remove(connectionId);
@@ -1900,6 +2245,7 @@ namespace DaggerfallWorkshop.Game.Networking
             }
             remotePlayerPuppets.Clear();
             connectedPlayerProfiles.Clear();
+            nextPuppetRecoveryLogTime.Clear();
         }
 
         // Server handlers
@@ -1910,6 +2256,27 @@ namespace DaggerfallWorkshop.Game.Networking
             LogEntity($"[DFU Player] Server registered profile for '{msg.playerName}' (ConnId: {conn.connectionId})");
 
             conn.Send(new MsgPlayerInit { assignedConnectionId = conn.connectionId });
+
+            if (conn != null && conn.connectionId != 0)
+            {
+                if (DaggerfallUnity.Instance != null && DaggerfallUnity.Instance.WorldTime != null)
+                {
+                    conn.Send(new MsgWorldTimeSync
+                    {
+                        timeInSeconds = DaggerfallUnity.Instance.WorldTime.Now.ToSeconds(),
+                        timeScale = DaggerfallUnity.Instance.WorldTime.TimeScale,
+                        isImmediate = true
+                    });
+                }
+                if (GameManager.HasInstance && GameManager.Instance.WeatherManager != null)
+                {
+                    conn.Send(new MsgWeatherSync
+                    {
+                        weatherType = (byte)GameManager.Instance.WeatherManager.CurrentWeather,
+                        isImmediate = true
+                    });
+                }
+            }
 
             if (NetworkSession.IsHost)
             {
@@ -1972,22 +2339,37 @@ namespace DaggerfallWorkshop.Game.Networking
         {
             msg.connectionId = conn.connectionId;
 
-            if (!remotePlayerPuppets.TryGetValue(conn.connectionId, out NativePlayerPuppet puppet) || puppet == null || puppet.gameObject == null)
+            if (connectedPlayerProfiles.TryGetValue(conn.connectionId, out MsgPlayerProfile cachedProfile))
             {
-                if (connectedPlayerProfiles.TryGetValue(conn.connectionId, out MsgPlayerProfile profile))
-                {
-                    LogEntity($"[DFU Puppet] Auto-recovering missing puppet for connection {conn.connectionId} ({profile.playerName}).");
-                    profile.position = msg.position;
-                    profile.yaw = msg.yaw;
-                    SpawnRemotePlayerPuppet(profile);
-                    remotePlayerPuppets.TryGetValue(conn.connectionId, out puppet);
-                }
+                cachedProfile.position = msg.position;
+                cachedProfile.yaw = msg.yaw;
+                cachedProfile.isInside = msg.isInside;
+                cachedProfile.isInsideDungeon = msg.isInsideDungeon;
+                cachedProfile.buildingKey = msg.buildingKey;
+                connectedPlayerProfiles[conn.connectionId] = cachedProfile;
             }
 
-            if (puppet != null)
+            if (IsInActive3DWorld())
             {
-                puppet.ApplyTransform(msg.position, msg.yaw, msg.isMoving, msg.isCrouching, msg.isAttacking, msg.weaponType);
-                UpdatePuppetCellVisibility(puppet, msg);
+                if (!remotePlayerPuppets.TryGetValue(conn.connectionId, out NativePlayerPuppet puppet) || puppet == null || puppet.gameObject == null)
+                {
+                    float now = Time.realtimeSinceStartup;
+                    if (connectedPlayerProfiles.TryGetValue(conn.connectionId, out MsgPlayerProfile profile) &&
+                        (!nextPuppetRecoveryLogTime.TryGetValue(conn.connectionId, out float nextLogTime) || now >= nextLogTime))
+                    {
+                        nextPuppetRecoveryLogTime[conn.connectionId] = now + 3.0f;
+                        LogEntity($"[DFU Puppet] Auto-recovering missing puppet for connection {conn.connectionId} ({profile.playerName}).");
+                        SpawnRemotePlayerPuppet(profile);
+                    }
+                    remotePlayerPuppets.TryGetValue(conn.connectionId, out puppet);
+                }
+
+                if (puppet != null)
+                {
+                    Vector3 localPos = FromWirePosition(msg.position, msg.isInside || msg.isInsideDungeon);
+                    puppet.ApplyTransform(localPos, msg.yaw, msg.isMoving, msg.isCrouching, msg.isAttacking, msg.weaponType, msg.isSitting, msg.mountState, msg.wildshapeForm, msg.lightSourceType);
+                    UpdatePuppetCellVisibility(puppet, msg);
+                }
             }
 
             foreach (var client in connectedClients)
@@ -2008,7 +2390,10 @@ namespace DaggerfallWorkshop.Game.Networking
                 NativeNetworkTransform netTrans = go.GetComponent<NativeNetworkTransform>();
                 if (netTrans != null)
                 {
-                    netTrans.ApplySnapshot(msg.position, msg.yaw, msg.animState);
+                    NativeNetworkEntity netEnt = netTrans.netEntity != null ? netTrans.netEntity : go.GetComponent<NativeNetworkEntity>();
+                    bool isInside = netEnt != null && (netEnt.isInside || netEnt.isInsideDungeon);
+                    Vector3 localPos = FromWirePosition(msg.position, isInside);
+                    netTrans.ApplySnapshot(localPos, msg.yaw, msg.animState);
                 }
             }
         }
@@ -2018,7 +2403,32 @@ namespace DaggerfallWorkshop.Game.Networking
             if (NetworkSession.IsActive)
             {
                 RefreshLocalAndRemotePuppetsAfterWorldLoad();
+
+                // If DM launched a New Campaign and this player brought a previously saved character,
+                // warp them cleanly to their DM-assigned exterior settlement outskirts after the save settles.
+                if (pendingNewCampaignSpawnAfterLoad != null)
+                {
+                    CampaignSpawnAssignmentDTO spawn = pendingNewCampaignSpawnAfterLoad;
+                    pendingNewCampaignSpawnAfterLoad = null;
+                    StartCoroutine(ApplyPendingCampaignSpawnAfterLoadCoroutine(spawn));
+                }
             }
+        }
+
+        private System.Collections.IEnumerator ApplyPendingCampaignSpawnAfterLoadCoroutine(CampaignSpawnAssignmentDTO spawn)
+        {
+            yield return null;
+            yield return new WaitForSeconds(0.25f);
+            if (spawn == null || (spawn.mapPixelX == 0 && spawn.mapPixelY == 0))
+                yield break;
+
+            LogNetwork($"[DFU Campaign] Warping loaded character to New Campaign starting town: {spawn.locationName} ({spawn.regionName}) at ({spawn.mapPixelX}, {spawn.mapPixelY})");
+            TeleportLocalPlayer(spawn.mapPixelX, spawn.mapPixelY);
+
+            string msg = $"[Campaign] Starting outside {spawn.locationName} ({spawn.regionName}).";
+            DaggerfallUI.AddHUDText(msg);
+            if (DMChatController.Instance != null)
+                DMChatController.Instance.AddLocalSystemMessage(msg);
         }
 
         private void HandleStartGameBehaviourOnStartGame(object sender, EventArgs e)
@@ -2078,6 +2488,7 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private void OnClientReceivePlayerInit(MsgPlayerInit msg)
         {
+            int previousConnectionId = localConnectionId;
             localConnectionId = msg.assignedConnectionId;
             LogEntity($"[DFU Player] Assigned local connection ID: {localConnectionId}");
 
@@ -2087,8 +2498,15 @@ namespace DaggerfallWorkshop.Game.Networking
                 DespawnRemotePlayerPuppet(localConnectionId);
             }
 
-            SendLocalLobbyUpdate();
-            SendReputationReportToHost();
+            if (!NetworkSession.IsHost && previousConnectionId != localConnectionId)
+            {
+                if (NetworkClient.isConnected && NetworkClient.connection != null)
+                {
+                    NetworkClient.Send(BuildLocalPlayerProfile(localConnectionId));
+                }
+                SendLocalLobbyUpdate();
+                SendReputationReportToHost();
+            }
         }
 
         private void OnClientReceivePlayerProfile(MsgPlayerProfile msg)
@@ -2101,14 +2519,26 @@ namespace DaggerfallWorkshop.Game.Networking
             if (msg.connectionId == selfConnId || (selfConnId != -1 && msg.connectionId == selfConnId))
                 return;
 
-            // If we already have a puppet for this peer, update its visual identity / position if needed
+            // If we already have a puppet for this peer, rebuild if class/gender changed so both standing & pose sprites update
             if (remotePlayerPuppets.TryGetValue(msg.connectionId, out NativePlayerPuppet existingPuppet) && existingPuppet != null && existingPuppet.gameObject != null)
             {
-                existingPuppet.Initialize(msg);
-                Transform bestParent = GameObjectHelper.GetBestPuppetParent();
-                if (bestParent != null && existingPuppet.transform.parent != bestParent)
-                    existingPuppet.transform.SetParent(bestParent, true);
-                existingPuppet.gameObject.SetActive(true);
+                MsgPlayerProfile localProf = ToLocalPlayerProfile(msg);
+                bool visualIdentityChanged =
+                    !string.Equals(existingPuppet.careerName ?? string.Empty, localProf.careerName ?? string.Empty, StringComparison.OrdinalIgnoreCase) ||
+                    existingPuppet.gender != localProf.gender;
+
+                if (visualIdentityChanged)
+                {
+                    SpawnRemotePlayerPuppet(msg);
+                }
+                else
+                {
+                    existingPuppet.Initialize(localProf);
+                    Transform bestParent = GameObjectHelper.GetBestPuppetParent();
+                    if (bestParent != null && existingPuppet.transform.parent != bestParent)
+                        existingPuppet.transform.SetParent(bestParent, true);
+                    existingPuppet.gameObject.SetActive(true);
+                }
             }
             else
             {
@@ -2144,39 +2574,46 @@ namespace DaggerfallWorkshop.Game.Networking
             if (msg.connectionId == selfConnId || (selfConnId != -1 && msg.connectionId == selfConnId))
                 return;
 
+            if (!connectedPlayerProfiles.TryGetValue(msg.connectionId, out MsgPlayerProfile profile))
+            {
+                // Fallback profile if transform arrived before or without profile packet
+                profile = new MsgPlayerProfile
+                {
+                    connectionId = msg.connectionId,
+                    playerName = msg.connectionId == 0 ? "Host" : $"Player {msg.connectionId}",
+                    gender = 0,
+                    careerName = "Warrior",
+                    raceName = "Breton",
+                    position = msg.position,
+                    yaw = msg.yaw,
+                    isInside = msg.isInside,
+                    isInsideDungeon = msg.isInsideDungeon,
+                    buildingKey = msg.buildingKey,
+                    isDm = (msg.connectionId == 0)
+                };
+            }
+            else
+            {
+                profile.position = msg.position;
+                profile.yaw = msg.yaw;
+                profile.isInside = msg.isInside;
+                profile.isInsideDungeon = msg.isInsideDungeon;
+                profile.buildingKey = msg.buildingKey;
+            }
+            connectedPlayerProfiles[msg.connectionId] = profile;
+
+            if (!IsInActive3DWorld())
+                return;
+
             if (!remotePlayerPuppets.TryGetValue(msg.connectionId, out NativePlayerPuppet puppet) || puppet == null || puppet.gameObject == null)
             {
-                if (!connectedPlayerProfiles.TryGetValue(msg.connectionId, out MsgPlayerProfile profile))
+                float now = Time.realtimeSinceStartup;
+                if (!nextPuppetRecoveryLogTime.TryGetValue(msg.connectionId, out float nextLogTime) || now >= nextLogTime)
                 {
-                    // Fallback profile if transform arrived before or without profile packet
-                    profile = new MsgPlayerProfile
-                    {
-                        connectionId = msg.connectionId,
-                        playerName = msg.connectionId == 0 ? "Host" : $"Player {msg.connectionId}",
-                        gender = 0,
-                        careerName = "Warrior",
-                        raceName = "Breton",
-                        position = msg.position,
-                        yaw = msg.yaw,
-                        isInside = msg.isInside,
-                        isInsideDungeon = msg.isInsideDungeon,
-                        buildingKey = msg.buildingKey,
-                        isDm = (msg.connectionId == 0)
-                    };
-                    connectedPlayerProfiles[msg.connectionId] = profile;
+                    nextPuppetRecoveryLogTime[msg.connectionId] = now + 3.0f;
+                    LogEntity($"[DFU Puppet] Auto-recovering missing puppet for connection {msg.connectionId} ({profile.playerName}).");
+                    SpawnRemotePlayerPuppet(profile);
                 }
-                else
-                {
-                    profile.position = msg.position;
-                    profile.yaw = msg.yaw;
-                    profile.isInside = msg.isInside;
-                    profile.isInsideDungeon = msg.isInsideDungeon;
-                    profile.buildingKey = msg.buildingKey;
-                    connectedPlayerProfiles[msg.connectionId] = profile;
-                }
-
-                LogEntity($"[DFU Puppet] Auto-recovering missing puppet for connection {msg.connectionId} ({profile.playerName}).");
-                SpawnRemotePlayerPuppet(profile);
                 remotePlayerPuppets.TryGetValue(msg.connectionId, out puppet);
             }
 
@@ -2187,7 +2624,8 @@ namespace DaggerfallWorkshop.Game.Networking
                 {
                     puppet.transform.SetParent(bestParent, true);
                 }
-                puppet.ApplyTransform(msg.position, msg.yaw, msg.isMoving, msg.isCrouching, msg.isAttacking, msg.weaponType);
+                Vector3 localPos = FromWirePosition(msg.position, msg.isInside || msg.isInsideDungeon);
+                puppet.ApplyTransform(localPos, msg.yaw, msg.isMoving, msg.isCrouching, msg.isAttacking, msg.weaponType, msg.isSitting, msg.mountState, msg.wildshapeForm);
                 UpdatePuppetCellVisibility(puppet, msg);
             }
         }
@@ -2206,9 +2644,11 @@ namespace DaggerfallWorkshop.Game.Networking
             if (!remotePlayerPuppets.TryGetValue(conn.connectionId, out NativePlayerPuppet puppet) || puppet == null)
                 return;
 
-            // Distance reach check
+            // Distance reach check (ranged magic/dragon breath uses weaponType == -1 and allows long range)
+            bool isRangedMagic = (msg.weaponType == -1);
+            float maxReach = isRangedMagic ? 140.0f : 6.0f;
             float dist = Vector3.Distance(puppet.transform.position, targetNet.transform.position);
-            if (dist > 6.0f)
+            if (dist > maxReach)
             {
                 LogEntity($"[DFU Combat] Attack rejected from conn {conn.connectionId}: target out of reach ({dist:F1}m)");
                 return;
@@ -2219,8 +2659,8 @@ namespace DaggerfallWorkshop.Game.Networking
                 return;
 
             int damage = msg.damage;
-            // Metal material check
-            if (targetEntity.MinMetalToHit > (WeaponMaterialTypes)msg.weaponMaterial)
+            // Metal material check (skip for elemental magic / dragon breath)
+            if (!isRangedMagic && targetEntity.MinMetalToHit > (WeaponMaterialTypes)msg.weaponMaterial)
             {
                 damage = 0;
             }
@@ -2574,40 +3014,305 @@ namespace DaggerfallWorkshop.Game.Networking
             }
         }
 
+        private float suppressLootDespawnUntilRealtime = 0f;
+
+        public void SuppressLootDespawnBroadcastBriefly(float seconds = 2.5f)
+        {
+            float target = Time.realtimeSinceStartup + seconds;
+            if (target > suppressLootDespawnUntilRealtime)
+                suppressLootDespawnUntilRealtime = target;
+        }
+
+        public void NotifyLocalLootDestroyed(ulong loadID, Vector3 worldPos, bool isCorpse)
+        {
+            if (loadID == 0 || !NetworkSession.IsActive || !IsInActive3DWorld())
+                return;
+            if (Time.realtimeSinceStartup < suppressLootDespawnUntilRealtime)
+                return;
+            if (GameManager.Instance != null && GameManager.Instance.SaveLoadManager != null && GameManager.Instance.SaveLoadManager.LoadInProgress)
+                return;
+
+            bool isInside = GameManager.Instance != null && GameManager.Instance.IsPlayerInside;
+            MsgDespawnLoot msg = new MsgDespawnLoot
+            {
+                loadID = loadID,
+                position = ToWirePosition(worldPos, isInside),
+                isInside = isInside,
+                isCorpse = isCorpse
+            };
+
+            if (NetworkServer.active)
+            {
+                NetworkServer.SendToAll(msg);
+            }
+            else if (NetworkClient.isConnected)
+            {
+                NetworkClient.Send(msg);
+            }
+        }
+
+        public void ScheduleLocalLootSpawnSync(DaggerfallLoot loot)
+        {
+            if (loot == null || !NetworkSession.IsActive || !IsInActive3DWorld())
+                return;
+            StartCoroutine(SyncLocalLootSpawnNextFrame(loot));
+        }
+
+        private System.Collections.IEnumerator SyncLocalLootSpawnNextFrame(DaggerfallLoot loot)
+        {
+            yield return null;
+            if (loot == null || !loot.gameObject.activeInHierarchy || loot.LoadID == 0 || !NetworkSession.IsActive)
+                yield break;
+
+            // Avoid syncing empty bags that are about to self-destruct unless it's a corpse
+            if (loot.ContainerType == LootContainerTypes.DroppedLoot && (loot.Items == null || loot.Items.Count == 0))
+                yield break;
+
+            MsgSpawnLoot msg = CreateSpawnLootMessage(loot);
+            if (NetworkServer.active)
+            {
+                NetworkServer.SendToAll(msg);
+            }
+            else if (NetworkClient.isConnected)
+            {
+                NetworkClient.Send(msg);
+            }
+        }
+
+        public void ScheduleLocalImpactVfxSync(GameObject vfxGo, int archive, int record, int soundClip)
+        {
+            if (vfxGo == null || !NetworkSession.IsActive || !IsInActive3DWorld())
+                return;
+            StartCoroutine(SyncLocalImpactVfxNextFrame(vfxGo, archive, record, soundClip));
+        }
+
+        private System.Collections.IEnumerator SyncLocalImpactVfxNextFrame(GameObject vfxGo, int archive, int record, int soundClip)
+        {
+            yield return null;
+            if (vfxGo == null || !NetworkSession.IsActive)
+                yield break;
+
+            bool isInside = GameManager.Instance != null && GameManager.Instance.IsPlayerInside;
+            MsgWorldImpactVfx msg = new MsgWorldImpactVfx
+            {
+                position = ToWirePosition(vfxGo.transform.position, isInside),
+                isInside = isInside,
+                archive = archive,
+                record = record,
+                soundClip = soundClip
+            };
+
+            if (NetworkServer.active)
+            {
+                foreach (var kv in NetworkServer.connections)
+                {
+                    if (kv.Value != null && kv.Value.connectionId != 0 && kv.Value.isReady)
+                        kv.Value.Send(msg);
+                }
+            }
+            else if (NetworkClient.isConnected)
+            {
+                NetworkClient.Send(msg);
+            }
+        }
+
+        public void RequestAllySpawnFromServer(MobileTypes foeType, Vector3 worldPos, MobileReactions reaction)
+        {
+            if (!NetworkClient.isConnected || NetworkSession.IsHost || !IsInActive3DWorld())
+                return;
+
+            bool isInside = GameManager.Instance != null && GameManager.Instance.IsPlayerInside;
+            NetworkClient.Send(new MsgClientRequestAllySpawn
+            {
+                foeType = (int)foeType,
+                position = ToWirePosition(worldPos, isInside),
+                reaction = (int)reaction,
+                isInside = isInside
+            });
+        }
+
+        private void OnServerReceiveAllySpawnRequest(NetworkConnection conn, MsgClientRequestAllySpawn msg)
+        {
+            if (conn == null || !NetworkSession.ShouldHandleSpawns)
+                return;
+
+            bool hostInside = GameManager.Instance != null && GameManager.Instance.IsPlayerInside;
+            if (hostInside != msg.isInside)
+                return;
+
+            Vector3 localPos = FromWirePosition(msg.position, msg.isInside);
+            GameObject[] spawned = GameObjectHelper.CreateFoeGameObjects(
+                localPos,
+                (MobileTypes)msg.foeType,
+                1,
+                (MobileReactions)msg.reaction,
+                null,
+                alliedToPlayer: true);
+
+            if (spawned == null || spawned.Length == 0 || spawned[0] == null)
+                return;
+
+            GameObject ally = spawned[0];
+            CharacterController cc = ally.GetComponent<CharacterController>();
+            if (cc != null)
+                GameObjectHelper.AlignControllerToGround(cc);
+
+            DaggerfallEntityBehaviour deb = ally.GetComponent<DaggerfallEntityBehaviour>();
+            if (deb != null && deb.Entity is EnemyEntity ee)
+                ee.Items.Clear();
+
+            // If Astrid's Guide to Necromancy is active, attach its AllyCombatController so the raised undead fights for the party
+            try
+            {
+                foreach (var asm in AppDomain.CurrentDomain.GetAssemblies())
+                {
+                    Type allyCtrlType = asm.GetType("VoxsNecromancyMod.AI.AllyCombatController");
+                    if (allyCtrlType != null && typeof(Component).IsAssignableFrom(allyCtrlType))
+                    {
+                        if (ally.GetComponent(allyCtrlType) == null)
+                            ally.AddComponent(allyCtrlType);
+                        break;
+                    }
+                }
+            }
+            catch { }
+
+            ally.SetActive(true);
+            LogNetwork($"[DFU Ally] Authoritatively spawned allied {(MobileTypes)msg.foeType} requested by conn {conn.connectionId} at {localPos}.");
+        }
+
+        private void OnServerReceiveWorldImpactVfx(NetworkConnection conn, MsgWorldImpactVfx msg)
+        {
+            if (conn == null) return;
+            SpawnRemoteImpactVfx(msg);
+            foreach (var kv in NetworkServer.connections)
+            {
+                if (kv.Key != conn.connectionId && kv.Value != null && kv.Value.isReady)
+                    kv.Value.Send(msg);
+            }
+        }
+
+        private void OnClientReceiveWorldImpactVfx(MsgWorldImpactVfx msg)
+        {
+            if (NetworkSession.IsHost) return;
+            SpawnRemoteImpactVfx(msg);
+        }
+
+        private void SpawnRemoteImpactVfx(MsgWorldImpactVfx msg)
+        {
+            bool localInside = GameManager.Instance != null && GameManager.Instance.IsPlayerInside;
+            if (localInside != msg.isInside)
+                return;
+
+            Vector3 localPos = FromWirePosition(msg.position, msg.isInside);
+            bool prevSuppress = GameObjectHelper.SuppressNextVfxSync;
+            GameObjectHelper.SuppressNextVfxSync = true;
+            try
+            {
+                GameObject go = GameObjectHelper.CreateDaggerfallBillboardGameObject(msg.archive, msg.record, null);
+                if (go != null)
+                {
+                    go.transform.position = localPos;
+                    Billboard bb = go.GetComponent<Billboard>();
+                    if (bb != null)
+                    {
+                        bb.FramesPerSecond = 12;
+                        bb.FaceY = true;
+                        bb.OneShot = true;
+                    }
+                    MeshRenderer mr = go.GetComponent<MeshRenderer>();
+                    if (mr != null)
+                        mr.receiveShadows = false;
+                }
+                if (msg.soundClip != 0 && DaggerfallUI.Instance != null && DaggerfallUI.Instance.DaggerfallAudioSource != null)
+                    DaggerfallUI.Instance.DaggerfallAudioSource.PlayClipAtPoint((SoundClips)msg.soundClip, localPos, 1f);
+            }
+            finally
+            {
+                GameObjectHelper.SuppressNextVfxSync = prevSuppress;
+            }
+        }
+
+        private void OnServerReceiveSpawnLoot(NetworkConnection conn, MsgSpawnLoot msg)
+        {
+            if (conn == null) return;
+            SpawnLootFromNetworkMessage(msg);
+            foreach (var kv in NetworkServer.connections)
+            {
+                if (kv.Key != conn.connectionId && kv.Value != null && kv.Value.isReady)
+                    kv.Value.Send(msg);
+            }
+        }
+
         private void OnClientReceiveSpawnLoot(MsgSpawnLoot msg)
         {
             if (NetworkSession.IsHost)
+                return;
+
+            SpawnLootFromNetworkMessage(msg);
+        }
+
+        private void SpawnLootFromNetworkMessage(MsgSpawnLoot msg)
+        {
+            bool localInside = GameManager.Instance != null && GameManager.Instance.IsPlayerInside;
+            if (localInside != msg.isInside)
                 return;
 
             DaggerfallLoot existing = DFUNetworkLootRegistry.Get(msg.loadID);
             if (existing != null)
                 return;
 
+            Vector3 localPos = FromWirePosition(msg.position, msg.isInside);
             Transform parent = GameManager.Instance.IsPlayerInside ?
                 (GameManager.Instance.IsPlayerInsideDungeon ? GameManager.Instance.PlayerEnterExit.Dungeon?.transform : GameManager.Instance.PlayerEnterExit.Interior?.transform) :
                 GameManager.Instance.StreamingTarget?.transform;
 
-            DaggerfallLoot loot = GameObjectHelper.CreateLootContainer(
-                (LootContainerTypes)msg.containerType,
-                (InventoryContainerImages)msg.containerImage,
-                msg.position,
-                parent,
-                msg.textureArchive,
-                msg.textureRecord,
-                msg.loadID);
-
-            if (loot != null)
+            bool prevSuppress = GameObjectHelper.SuppressNextLootSpawnSync;
+            GameObjectHelper.SuppressNextLootSpawnSync = true;
+            try
             {
-                loot.LoadID = msg.loadID;
-                loot.entityName = msg.entityName;
-                loot.isEnemyClass = msg.isEnemyClass;
-                if (!string.IsNullOrEmpty(msg.itemsJson))
+                DaggerfallLoot loot = GameObjectHelper.CreateLootContainer(
+                    (LootContainerTypes)msg.containerType,
+                    (InventoryContainerImages)msg.containerImage,
+                    localPos,
+                    parent,
+                    msg.textureArchive,
+                    msg.textureRecord,
+                    msg.loadID);
+
+                if (loot != null)
                 {
-                    ItemData_v1[] itemArray = (ItemData_v1[])SaveLoadManager.Deserialize(typeof(ItemData_v1[]), msg.itemsJson);
-                    if (itemArray != null)
-                        loot.Items.DeserializeItems(itemArray);
+                    loot.LoadID = msg.loadID;
+                    loot.entityName = msg.entityName;
+                    loot.isEnemyClass = msg.isEnemyClass;
+                    loot.customDrop = true;
+                    loot.WorldContext = GameManager.Instance.PlayerEnterExit != null ? GameManager.Instance.PlayerEnterExit.WorldContext : WorldContext.Exterior;
+                    if (!GameManager.Instance.IsPlayerInside && GameManager.Instance.StreamingWorld != null)
+                        GameManager.Instance.StreamingWorld.TrackLooseObject(loot.gameObject, true);
+
+                    if (!string.IsNullOrEmpty(msg.itemsJson))
+                    {
+                        ItemData_v1[] itemArray = (ItemData_v1[])SaveLoadManager.Deserialize(typeof(ItemData_v1[]), msg.itemsJson);
+                        if (itemArray != null)
+                            loot.Items.DeserializeItems(itemArray);
+                    }
+                    DFUNetworkLootRegistry.Register(msg.loadID, loot);
                 }
-                DFUNetworkLootRegistry.Register(msg.loadID, loot);
+            }
+            finally
+            {
+                GameObjectHelper.SuppressNextLootSpawnSync = prevSuppress;
+            }
+        }
+
+        private void OnServerReceiveDespawnLoot(NetworkConnection conn, MsgDespawnLoot msg)
+        {
+            if (conn == null) return;
+            ApplyDespawnLootLocal(msg);
+            foreach (var kv in NetworkServer.connections)
+            {
+                if (kv.Key != conn.connectionId && kv.Value != null && kv.Value.isReady)
+                    kv.Value.Send(msg);
             }
         }
 
@@ -2616,10 +3321,41 @@ namespace DaggerfallWorkshop.Game.Networking
             if (NetworkSession.IsHost)
                 return;
 
+            ApplyDespawnLootLocal(msg);
+        }
+
+        private void ApplyDespawnLootLocal(MsgDespawnLoot msg)
+        {
             DaggerfallLoot loot = DFUNetworkLootRegistry.Get(msg.loadID);
+
+            // Proximity fallback for corpses/bags whose LoadID wasn't matched in registry (e.g. pre-existing scene corpse)
+            if (loot == null && msg.isCorpse)
+            {
+                bool localInside = GameManager.Instance != null && GameManager.Instance.IsPlayerInside;
+                if (localInside == msg.isInside)
+                {
+                    Vector3 localPos = FromWirePosition(msg.position, msg.isInside);
+                    float bestDist = 3.0f;
+                    foreach (DaggerfallLoot candidate in ActiveGameObjectDatabase.GetActiveLoot())
+                    {
+                        if (candidate == null || candidate.ContainerType != LootContainerTypes.CorpseMarker)
+                            continue;
+                        float d = Vector3.Distance(candidate.transform.position, localPos);
+                        if (d < bestDist)
+                        {
+                            bestDist = d;
+                            loot = candidate;
+                        }
+                    }
+                }
+            }
+
             if (loot != null)
             {
-                DFUNetworkLootRegistry.Unregister(msg.loadID);
+                loot.suppressedNetworkDespawn = true;
+                DFUNetworkLootRegistry.Unregister(loot.LoadID);
+                if (msg.loadID != 0)
+                    DFUNetworkLootRegistry.Unregister(msg.loadID);
                 Destroy(loot.gameObject);
             }
         }
@@ -2875,7 +3611,20 @@ namespace DaggerfallWorkshop.Game.Networking
             if (GameManager.Instance != null && GameManager.Instance.PlayerEntity != null)
             {
                 DaggerfallUnityItem item = null;
-                if (msg.isWeapon)
+                if (!string.IsNullOrEmpty(msg.serializedItemJson))
+                {
+                    try
+                    {
+                        ItemData_v1 data = (ItemData_v1)SaveLoadManager.Deserialize(typeof(ItemData_v1), msg.serializedItemJson);
+                        if (data != null)
+                            item = new DaggerfallUnityItem(data);
+                    }
+                    catch (Exception ex)
+                    {
+                        Debug.LogWarning($"[DM Loot Forge] Failed deserializing custom granted item: {ex.Message}");
+                    }
+                }
+                else if (msg.isWeapon)
                 {
                     item = ItemBuilder.CreateWeapon((Weapons)msg.itemType, (WeaponMaterialTypes)msg.materialType);
                 }
@@ -2887,9 +3636,59 @@ namespace DaggerfallWorkshop.Game.Networking
                 if (item != null)
                 {
                     GameManager.Instance.PlayerEntity.Items.AddItem(item);
-                    DaggerfallUI.AddHUDText($"[DM Loot Forge] ¡El Dungeon Master te ha forjado: {item.ItemName}!");
+                    DaggerfallUI.AddHUDText($"[DM Loot Forge] ¡El Dungeon Master te ha entregado: {item.LongName}!");
                     DaggerfallUI.Instance?.PlayOneShot(SoundClips.MakeItem);
                 }
+            }
+        }
+
+        public void GrantCustomItemToTarget(DaggerfallUnityItem item, bool toInventory, int targetConnId)
+        {
+            if (item == null || !NetworkSession.ShouldHandleSpawns)
+                return;
+
+            if (!toInventory)
+            {
+                SpawnCustomLootContainer(item.LongName, "Bolsa / Suelo", new List<DaggerfallUnityItem> { item });
+                return;
+            }
+
+            if (targetConnId == 0 || targetConnId == -1)
+            {
+                if (GameManager.Instance != null && GameManager.Instance.PlayerEntity != null)
+                {
+                    ItemData_v1 cloneData = item.GetSaveData();
+                    DaggerfallUnityItem localCopy = new DaggerfallUnityItem(cloneData);
+                    GameManager.Instance.PlayerEntity.Items.AddItem(localCopy);
+                    DaggerfallUI.Instance?.PlayOneShot(SoundClips.MakeItem);
+                }
+            }
+
+            if (NetworkServer.active && targetConnId != 0)
+            {
+                ItemData_v1 data = item.GetSaveData();
+                string json = SaveLoadManager.Serialize(typeof(ItemData_v1), data, false);
+                MsgGrantForgedItem msg = new MsgGrantForgedItem
+                {
+                    targetConnectionId = targetConnId,
+                    serializedItemJson = json
+                };
+
+                if (targetConnId == -1)
+                {
+                    NetworkServer.SendToAll(msg);
+                    DaggerfallUI.AddHUDText($"[DM Loot Forge] Entregado '{item.LongName}' a TODA la party.");
+                }
+                else if (NetworkServer.connections.TryGetValue(targetConnId, out var conn) && conn != null)
+                {
+                    conn.Send(msg);
+                    string tName = connectedPlayerProfiles.TryGetValue(targetConnId, out var p) ? p.playerName : $"ID {targetConnId}";
+                    DaggerfallUI.AddHUDText($"[DM Loot Forge] Entregado '{item.LongName}' a {tName}.");
+                }
+            }
+            else if (targetConnId == 0)
+            {
+                DaggerfallUI.AddHUDText($"[DM Loot Forge] Añadido '{item.LongName}' a tu inventario.");
             }
         }
 
@@ -2993,6 +3792,8 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private void HandleOnPreTransition(PlayerEnterExit.TransitionEventArgs args)
         {
+            SuppressLootDespawnBroadcastBriefly(2.5f);
+
             foreach (var kvp in remotePlayerPuppets)
             {
                 if (kvp.Value != null && kvp.Value.gameObject != null)
@@ -3004,6 +3805,9 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private void HandleOnTransitionInterior(PlayerEnterExit.TransitionEventArgs args)
         {
+            if (!IsInActive3DWorld() || isCreatingCharacterForLobby)
+                return;
+
             ReparentAllPuppets();
             RefreshAllClientEnemyProxies();
             RequestDoorStateCatchup();
@@ -3011,6 +3815,9 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private void HandleOnTransitionExterior(PlayerEnterExit.TransitionEventArgs args)
         {
+            if (!IsInActive3DWorld() || isCreatingCharacterForLobby)
+                return;
+
             ReparentAllPuppets();
             RefreshAllClientEnemyProxies();
             lastLocalPlayerPos = (GameManager.Instance != null && GameManager.Instance.PlayerObject != null)
@@ -3023,12 +3830,15 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private void HandleOnTransitionDungeonInterior(PlayerEnterExit.TransitionEventArgs args)
         {
+            if (!IsInActive3DWorld() || isCreatingCharacterForLobby)
+                return;
+
             ReparentAllPuppets();
             RefreshAllClientEnemyProxies();
             RequestDoorStateCatchup();
             PlayerEnterExit pee = GameManager.Instance != null ? GameManager.Instance.PlayerEnterExit : null;
             bool isBusyLoading = (pee != null && pee.IsRespawning) || (GameManager.Instance != null && GameManager.Instance.SaveLoadManager != null && GameManager.Instance.SaveLoadManager.LoadInProgress);
-            if (!isSyncingTransition && !isBusyLoading && NetworkSession.IsActive)
+            if (!isSyncingTransition && !isBusyLoading && NetworkSession.IsActive && IsInActive3DWorld() && !isCreatingCharacterForLobby)
             {
                 BroadcastTransition(PlayerEnterExit.TransitionType.ToDungeonInterior, 0, false);
             }
@@ -3036,11 +3846,14 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private void HandleOnTransitionDungeonExterior(PlayerEnterExit.TransitionEventArgs args)
         {
+            if (!IsInActive3DWorld() || isCreatingCharacterForLobby)
+                return;
+
             ReparentAllPuppets();
             RefreshAllClientEnemyProxies();
             PlayerEnterExit pee = GameManager.Instance != null ? GameManager.Instance.PlayerEnterExit : null;
             bool isBusyLoading = (pee != null && pee.IsRespawning) || (GameManager.Instance != null && GameManager.Instance.SaveLoadManager != null && GameManager.Instance.SaveLoadManager.LoadInProgress);
-            if (!isSyncingTransition && !isBusyLoading && NetworkSession.IsActive)
+            if (!isSyncingTransition && !isBusyLoading && NetworkSession.IsActive && IsInActive3DWorld() && !isCreatingCharacterForLobby)
             {
                 BroadcastTransition(PlayerEnterExit.TransitionType.ToDungeonExterior, 0, false);
             }
@@ -3048,9 +3861,15 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private void BroadcastTransition(PlayerEnterExit.TransitionType type, int buildingKey, bool isGatherParty = false)
         {
+            if (!IsInActive3DWorld() || isCreatingCharacterForLobby)
+                return;
+
             GameObject player = GameManager.Instance.PlayerObject;
             Vector3 pos = player != null ? player.transform.position : Vector3.zero;
             float yaw = player != null ? player.transform.eulerAngles.y : 0f;
+            bool isTargetInside = (type == PlayerEnterExit.TransitionType.ToBuildingInterior ||
+                                   type == PlayerEnterExit.TransitionType.ToDungeonInterior);
+            Vector3 wirePos = (player != null) ? ToWirePosition(pos, isTargetInside) : Vector3.zero;
 
             DFPosition mapPixel = GameManager.Instance.PlayerGPS != null ? GameManager.Instance.PlayerGPS.CurrentMapPixel : new DFPosition();
 
@@ -3061,7 +3880,7 @@ namespace DaggerfallWorkshop.Game.Networking
                 buildingKey = buildingKey,
                 mapPixelX = mapPixel.X,
                 mapPixelY = mapPixel.Y,
-                playerPosition = pos,
+                playerPosition = wirePos,
                 playerYaw = yaw,
                 isGatherParty = isGatherParty
             };
@@ -3079,6 +3898,12 @@ namespace DaggerfallWorkshop.Game.Networking
         private void OnServerReceivePlayerTransition(NetworkConnection conn, MsgPlayerTransition msg)
         {
             msg.connectionId = conn.connectionId;
+            if (!IsInActive3DWorld())
+            {
+                LogTransition($"[DFU Transition] Skipping party transition {((PlayerEnterExit.TransitionType)msg.transitionType)} from client {conn.connectionId} while server is not in active 3D world.");
+                return;
+            }
+
             LogTransition($"[DFU Transition] Server received party transition {((PlayerEnterExit.TransitionType)msg.transitionType)} (Gather: {msg.isGatherParty}) from client {conn.connectionId}");
 
             foreach (var client in connectedClients)
@@ -3128,8 +3953,15 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private void OnClientReceivePlayerTransition(MsgPlayerTransition msg)
         {
-            if (msg.connectionId == localConnectionId)
+            int selfConnId = NetworkSession.IsHost ? 0 : localConnectionId;
+            if (msg.connectionId == selfConnId)
                 return;
+
+            if (!IsInActive3DWorld() || isCreatingCharacterForLobby)
+            {
+                LogTransition($"[DFU Transition] Skipping party transition {((PlayerEnterExit.TransitionType)msg.transitionType)} from peer {msg.connectionId} while local client is not in active 3D world.");
+                return;
+            }
 
             LogTransition($"[DFU Transition] Client received party transition {((PlayerEnterExit.TransitionType)msg.transitionType)} (Gather: {msg.isGatherParty}) from peer {msg.connectionId}");
             ExecuteNetworkTransition(msg);
@@ -3151,6 +3983,9 @@ namespace DaggerfallWorkshop.Game.Networking
 
                 if (msg.isGatherParty)
                 {
+                    bool wasInDungeon = pee.IsPlayerInsideDungeon;
+                    bool wasInBuilding = pee.IsPlayerInsideBuilding;
+
                     // Step 1: Cross-pixel synchronization if peer is in another map pixel
                     DFPosition currentMapPixel = GameManager.Instance.PlayerGPS != null ? GameManager.Instance.PlayerGPS.CurrentMapPixel : new DFPosition();
                     bool needsMapWarp = (msg.mapPixelX != 0 || msg.mapPixelY != 0) &&
@@ -3159,14 +3994,19 @@ namespace DaggerfallWorkshop.Game.Networking
                     if (needsMapWarp)
                     {
                         LogTransition($"[DFU Party] Gather Party cross-pixel warp from ({currentMapPixel.X}, {currentMapPixel.Y}) to ({msg.mapPixelX}, {msg.mapPixelY}).");
-                        if (pee.IsPlayerInsideDungeon)
+                        if (wasInDungeon)
                             pee.TransitionDungeonExteriorImmediate();
-                        else if (pee.IsPlayerInsideBuilding)
+                        else if (wasInBuilding)
                             pee.TransitionExterior(false);
 
                         GameManager.Instance.StreamingWorld.RestoreWorldCompensationHeight(0);
                         GameManager.Instance.StreamingWorld.TeleportToCoordinates(msg.mapPixelX, msg.mapPixelY, StreamingWorld.RepositionMethods.None);
-                        if (pee != null) pee.EnableExteriorParent();
+                        pee.EnableExteriorParent();
+
+                        if (wasInDungeon && (type == PlayerEnterExit.TransitionType.ToBuildingExterior || type == PlayerEnterExit.TransitionType.ToDungeonExterior))
+                        {
+                            pee.NotifyNetworkExteriorTransition(true);
+                        }
                     }
 
                     // Step 2: Interior/Dungeon cell transitions
@@ -3190,12 +4030,14 @@ namespace DaggerfallWorkshop.Game.Networking
                             TransitionToBuildingByKey(msg.buildingKey);
                         }
                     }
-                    else if (type == PlayerEnterExit.TransitionType.ToBuildingExterior)
+                    else if (!needsMapWarp && (type == PlayerEnterExit.TransitionType.ToBuildingExterior || type == PlayerEnterExit.TransitionType.ToDungeonExterior))
                     {
                         if (pee.IsPlayerInsideDungeon)
                             pee.TransitionDungeonExterior(false);
                         else if (pee.IsPlayerInsideBuilding)
                             pee.TransitionExterior(false);
+                        else
+                            pee.EnableExteriorParent();
                     }
 
                     // Step 3: Reposition player to host with elevation safeguard
@@ -3204,8 +4046,10 @@ namespace DaggerfallWorkshop.Game.Networking
                         CharacterController cc = GameManager.Instance.PlayerController;
                         if (cc != null) cc.enabled = false;
 
+                        bool targetIsInside = pee != null && pee.IsPlayerInside;
+                        Vector3 localHostPos = FromWirePosition(msg.playerPosition, targetIsInside);
                         Vector3 offset = Quaternion.Euler(0, msg.playerYaw, 0) * Vector3.right * 0.9f;
-                        Vector3 targetPos = msg.playerPosition + offset;
+                        Vector3 targetPos = localHostPos + offset;
 
                         // On exterior terrain, raycast from above to align to ground surface
                         if (pee != null && !pee.IsPlayerInside)
@@ -3265,7 +4109,10 @@ namespace DaggerfallWorkshop.Game.Networking
 
             if (remotePlayerPuppets.TryGetValue(msg.connectionId, out NativePlayerPuppet puppet) && puppet != null && msg.playerPosition != Vector3.zero)
             {
-                puppet.ApplyTransform(msg.playerPosition, msg.playerYaw, false, false, false, (int)WeaponTypes.None);
+                bool isTargetInside = (msg.transitionType == (int)PlayerEnterExit.TransitionType.ToBuildingInterior ||
+                                       msg.transitionType == (int)PlayerEnterExit.TransitionType.ToDungeonInterior);
+                Vector3 localPeerPos = FromWirePosition(msg.playerPosition, isTargetInside);
+                puppet.ApplyTransform(localPeerPos, msg.playerYaw, false, false, false, (int)WeaponTypes.None);
             }
         }
 
@@ -3874,7 +4721,7 @@ namespace DaggerfallWorkshop.Game.Networking
         private int dmBestiaryCategoryIndex = 0;
         private static readonly string[] dmBestiaryCategories = new string[]
         {
-            "Todos", "No-Muertos", "Monstruos", "Daedra", "Humanoides", "Fauna"
+            "Todos", "No-Muertos", "Monstruos", "Daedra", "Humanoides", "Fauna", "Mods (DEE)"
         };
         private float dmSpawnHpMultiplier = 1.0f;
         private Vector2 dmBestiaryScrollPos = Vector2.zero;
@@ -3919,6 +4766,51 @@ namespace DaggerfallWorkshop.Game.Networking
             MobileTypes.SabertoothTiger, MobileTypes.Slaughterfish
         };
 
+        /// <summary>
+        /// Resolves a human-readable display name for both vanilla MobileTypes and runtime-registered
+        /// custom mod enemies (e.g., Daggerfall Enemy Expansion IDs in GameObjectHelper.EnemyDict).
+        /// </summary>
+        public static string GetEnemyDisplayName(MobileTypes enemyType)
+        {
+            int id = (int)enemyType;
+            try
+            {
+                if (TextManager.Instance != null)
+                {
+                    string localized = TextManager.Instance.GetLocalizedEnemyName(id);
+                    if (!string.IsNullOrWhiteSpace(localized) && !string.Equals(localized, id.ToString(), StringComparison.Ordinal))
+                        return localized;
+                }
+            }
+            catch { }
+
+            if (Enum.IsDefined(typeof(MobileTypes), enemyType))
+                return enemyType.ToString();
+
+            return $"Mod Enemy #{id}";
+        }
+
+        /// <summary>
+        /// Discovers all custom enemy IDs dynamically injected into GameObjectHelper.EnemyDict
+        /// by mods such as Daggerfall Enemy Expansion (DEE).
+        /// </summary>
+        public static MobileTypes[] GetModCustomEnemies()
+        {
+            List<MobileTypes> customList = new List<MobileTypes>();
+            if (GameObjectHelper.EnemyDict != null)
+            {
+                foreach (var kv in GameObjectHelper.EnemyDict)
+                {
+                    if (!Enum.IsDefined(typeof(MobileTypes), kv.Key))
+                    {
+                        customList.Add((MobileTypes)kv.Key);
+                    }
+                }
+            }
+            customList.Sort((a, b) => string.Compare(GetEnemyDisplayName(a), GetEnemyDisplayName(b), StringComparison.OrdinalIgnoreCase));
+            return customList.ToArray();
+        }
+
         public MobileTypes GetCurrentSelectedDmEnemy()
         {
             MobileTypes[] pool;
@@ -3929,6 +4821,7 @@ namespace DaggerfallWorkshop.Game.Networking
                 case 3: pool = dmDaedra; break;
                 case 4: pool = dmHumanoids; break;
                 case 5: pool = dmFauna; break;
+                case 6: pool = GetModCustomEnemies(); break;
                 default:
                     List<MobileTypes> allList = new List<MobileTypes>();
                     allList.AddRange(dmUndead);
@@ -3936,6 +4829,7 @@ namespace DaggerfallWorkshop.Game.Networking
                     allList.AddRange(dmDaedra);
                     allList.AddRange(dmHumanoids);
                     allList.AddRange(dmFauna);
+                    allList.AddRange(GetModCustomEnemies());
                     pool = allList.ToArray();
                     break;
             }
@@ -3944,8 +4838,13 @@ namespace DaggerfallWorkshop.Game.Networking
             string filterLower = (dmBestiarySearchFilter ?? "").Trim().ToLowerInvariant();
             foreach (var m in pool)
             {
-                if (string.IsNullOrEmpty(filterLower) || m.ToString().ToLowerInvariant().Contains(filterLower))
+                string disp = GetEnemyDisplayName(m);
+                if (string.IsNullOrEmpty(filterLower) ||
+                    disp.ToLowerInvariant().Contains(filterLower) ||
+                    m.ToString().ToLowerInvariant().Contains(filterLower))
+                {
                     filteredPool.Add(m);
+                }
             }
 
             if (filteredPool.Count == 0) return MobileTypes.SkeletalWarrior;
@@ -4317,36 +5216,41 @@ namespace DaggerfallWorkshop.Game.Networking
                 ttrpgSelectedTab = 0;
             }
 
-            // Tab bar with Dark Fantasy Pixel-Art beveled tabs
-            GUILayout.BeginHorizontal();
-            for (int i = 0; i < ttrpgTabNames.Length; i++)
+            // Tab bar with Dark Fantasy Pixel-Art beveled tabs (2 clean rows of 4 tabs)
+            int tabsPerRow = 4;
+            for (int rowStart = 0; rowStart < ttrpgTabNames.Length; rowStart += tabsPerRow)
             {
-                bool isDmTab = (i > 0);
-                bool isTabEnabled = canUseDm || !isDmTab;
-                bool isSelected = (ttrpgSelectedTab == i);
-
-                GUIStyle tabStyle = isSelected ? DarkFantasyPixelArtTheme.TabActiveStyle : DarkFantasyPixelArtTheme.TabInactiveStyle;
-                string tabTitle = isSelected ? $"✦ {ttrpgTabNames[i]}" : ttrpgTabNames[i];
-                if (!isTabEnabled)
+                GUILayout.BeginHorizontal();
+                int rowEnd = Mathf.Min(rowStart + tabsPerRow, ttrpgTabNames.Length);
+                for (int i = rowStart; i < rowEnd; i++)
                 {
-                    tabTitle = $"{ttrpgTabNames[i]} <color=#706050>(DM)</color>";
-                }
+                    bool isDmTab = (i > 0);
+                    bool isTabEnabled = canUseDm || !isDmTab;
+                    bool isSelected = (ttrpgSelectedTab == i);
 
-                bool prevEnabled = GUI.enabled;
-                if (!isTabEnabled)
-                    GUI.enabled = false;
-
-                if (GUILayout.Button(tabTitle, tabStyle, GUILayout.Height(30)))
-                {
-                    if (isTabEnabled)
+                    GUIStyle tabStyle = isSelected ? DarkFantasyPixelArtTheme.TabActiveStyle : DarkFantasyPixelArtTheme.TabInactiveStyle;
+                    string tabTitle = isSelected ? $"✦ {ttrpgTabNames[i]}" : ttrpgTabNames[i];
+                    if (!isTabEnabled)
                     {
-                        ttrpgSelectedTab = i;
+                        tabTitle = $"{ttrpgTabNames[i]} <color=#706050>(DM)</color>";
                     }
-                }
 
-                GUI.enabled = prevEnabled;
+                    bool prevEnabled = GUI.enabled;
+                    if (!isTabEnabled)
+                        GUI.enabled = false;
+
+                    if (GUILayout.Button(tabTitle, tabStyle, GUILayout.Height(28)))
+                    {
+                        if (isTabEnabled)
+                        {
+                            ttrpgSelectedTab = i;
+                        }
+                    }
+
+                    GUI.enabled = prevEnabled;
+                }
+                GUILayout.EndHorizontal();
             }
-            GUILayout.EndHorizontal();
 
             DarkFantasyPixelArtTheme.DrawImGuiDivider();
 
@@ -4376,6 +5280,9 @@ namespace DaggerfallWorkshop.Game.Networking
                     break;
                 case 6:
                     DrawJusticeTabContent();
+                    break;
+                case 7:
+                    DMModAbilitiesController.Instance?.DrawClimatesCaloriesTabContent();
                     break;
             }
 
@@ -4863,6 +5770,7 @@ namespace DaggerfallWorkshop.Game.Networking
                 case 3: pool = dmDaedra; break;
                 case 4: pool = dmHumanoids; break;
                 case 5: pool = dmFauna; break;
+                case 6: pool = GetModCustomEnemies(); break;
                 default:
                     List<MobileTypes> allList = new List<MobileTypes>();
                     allList.AddRange(dmUndead);
@@ -4870,6 +5778,7 @@ namespace DaggerfallWorkshop.Game.Networking
                     allList.AddRange(dmDaedra);
                     allList.AddRange(dmHumanoids);
                     allList.AddRange(dmFauna);
+                    allList.AddRange(GetModCustomEnemies());
                     pool = allList.ToArray();
                     break;
             }
@@ -4879,8 +5788,13 @@ namespace DaggerfallWorkshop.Game.Networking
             string filterLower = (dmBestiarySearchFilter ?? "").Trim().ToLowerInvariant();
             foreach (var m in pool)
             {
-                if (string.IsNullOrEmpty(filterLower) || m.ToString().ToLowerInvariant().Contains(filterLower))
+                string disp = GetEnemyDisplayName(m);
+                if (string.IsNullOrEmpty(filterLower) ||
+                    disp.ToLowerInvariant().Contains(filterLower) ||
+                    m.ToString().ToLowerInvariant().Contains(filterLower))
+                {
                     filteredPool.Add(m);
+                }
             }
 
             if (selectedDmIndex >= filteredPool.Count)
@@ -4889,7 +5803,7 @@ namespace DaggerfallWorkshop.Game.Networking
             MobileTypes currentEnemy = filteredPool.Count > 0 ? filteredPool[selectedDmIndex] : MobileTypes.Rat;
 
             GUILayout.Space(4);
-            GUILayout.Label($"Criatura Seleccionada: <color=#FFDF78><b>{currentEnemy}</b></color> ({filteredPool.Count} disponibles)");
+            GUILayout.Label($"Criatura Seleccionada: <color=#FFDF78><b>{GetEnemyDisplayName(currentEnemy)}</b></color> ({filteredPool.Count} disponibles)");
 
             // Scrollable list of matches
             dmBestiaryScrollPos = GUILayout.BeginScrollView(dmBestiaryScrollPos, GUILayout.Height(90));
@@ -4898,7 +5812,7 @@ namespace DaggerfallWorkshop.Game.Networking
             for (int i = 0; i < filteredPool.Count; i++)
             {
                 bool isSel = (i == selectedDmIndex);
-                if (GUILayout.Button(filteredPool[i].ToString(), isSel ? DarkFantasyPixelArtTheme.EmeraldButtonStyle : GUI.skin.button, GUILayout.Width(130)))
+                if (GUILayout.Button(GetEnemyDisplayName(filteredPool[i]), isSel ? DarkFantasyPixelArtTheme.EmeraldButtonStyle : GUI.skin.button, GUILayout.Width(130)))
                 {
                     selectedDmIndex = i;
                 }
@@ -4944,6 +5858,8 @@ namespace DaggerfallWorkshop.Game.Networking
                 DespawnAllSpawnedEnemies();
             }
             GUILayout.EndHorizontal();
+
+            DMModAbilitiesController.Instance?.DrawMountsAndVehiclesSection();
         }
 
         private void DrawWorldTabContent()
@@ -5339,6 +6255,8 @@ namespace DaggerfallWorkshop.Game.Networking
                     GUILayout.Label("<color=#888888><i>No matching spells found.</i></color>");
                 GUILayout.EndScrollView();
             }
+
+            DMModAbilitiesController.Instance?.DrawModArchetypesSection(targetConnId);
         }
 
         private void DrawLootWindow(int windowId)
@@ -5360,176 +6278,90 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private void DrawLootWindowContent()
         {
-            GUILayout.Space(4);
-            GUILayout.Label($"Role: <color=#FFDF78>{NetworkSession.GetStatusString()}</color>");
+            DMLootForgeUI.DrawLootForgeContent(this);
+        }
 
-            if (!NetworkSession.ShouldHandleSpawns)
+        public DaggerfallLoot SpawnCustomLootContainer(string containerTitle, string containerStyle, List<DaggerfallUnityItem> items)
+        {
+            if (!NetworkSession.ShouldHandleSpawns || items == null || items.Count == 0)
+                return null;
+
+            GameObject player = GameManager.Instance.PlayerObject;
+            if (player == null)
+                return null;
+
+            Transform playerTrans = player.transform;
+            Vector3 spawnPos = playerTrans.position + (playerTrans.forward * 2.0f);
+            if (Physics.Raycast(spawnPos + Vector3.up * 1.5f, Vector3.down, out RaycastHit hit, 10f))
+                spawnPos = hit.point;
+
+            Transform parent = GameManager.Instance.IsPlayerInside ?
+                (GameManager.Instance.IsPlayerInsideDungeon ? GameManager.Instance.PlayerEnterExit.Dungeon?.transform : GameManager.Instance.PlayerEnterExit.Interior?.transform) :
+                GameManager.Instance.StreamingTarget?.transform;
+
+            int archive = DaggerfallLootDataTables.randomTreasureArchive;
+            int record = 0;
+            InventoryContainerImages containerImage = InventoryContainerImages.Chest;
+            LootContainerTypes containerType = LootContainerTypes.DroppedLoot;
+
+            switch (containerStyle)
             {
-                GUILayout.Space(5);
-                GUILayout.Label("Loot spawning is only allowed on the Host/Server. Pure clients cannot spawn loot containers.", GUI.skin.box);
+                case "Bolsa / Suelo":
+                    record = 20;
+                    containerImage = InventoryContainerImages.Ground;
+                    break;
+                case "Tesoro Mágico":
+                    record = 43;
+                    containerImage = InventoryContainerImages.Magic;
+                    break;
+                case "Cadáver":
+                    archive = 401;
+                    record = 1;
+                    containerImage = InventoryContainerImages.Corpse2;
+                    containerType = LootContainerTypes.CorpseMarker;
+                    break;
+                case "Cofre":
+                default:
+                    record = 0;
+                    containerImage = InventoryContainerImages.Chest;
+                    break;
             }
-            else
+
+            ulong loadID = DaggerfallUnity.NextUID;
+            DaggerfallLoot loot = GameObjectHelper.CreateLootContainer(
+                containerType,
+                containerImage,
+                spawnPos,
+                parent,
+                archive,
+                record,
+                loadID);
+
+            if (loot != null)
             {
-                // Section 1: Spawn Corpse
-                GUILayout.Space(5);
-                GUILayout.Label("✦ 1. GENERADOR DE CADÁVERES CON BOTÍN ✦", DarkFantasyPixelArtTheme.SectionBannerStyle, GUILayout.ExpandWidth(true));
-                GUILayout.Space(4);
-                MobileTypes currentEnemy = lootEnemies[selectedLootEnemyIndex];
-                GUILayout.Label($"Corpse: <color=#FFDF78><b>{currentEnemy}</b></color>");
+                loot.LoadID = loadID;
+                loot.entityName = string.IsNullOrEmpty(containerTitle) ? "Tesoro DM" : containerTitle;
+                loot.isEnemyClass = false;
+                loot.customDrop = true;
+                loot.playerOwned = false;
+                loot.WorldContext = GameManager.Instance.PlayerEnterExit.WorldContext;
 
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("< Prev") && selectedLootEnemyIndex > 0)
-                {
-                    selectedLootEnemyIndex--;
-                }
-                if (GUILayout.Button("Next >") && selectedLootEnemyIndex < lootEnemies.Length - 1)
-                {
-                    selectedLootEnemyIndex++;
-                }
-                GUILayout.EndHorizontal();
+                if (!GameManager.Instance.IsPlayerInside && GameManager.Instance.StreamingWorld != null)
+                    GameManager.Instance.StreamingWorld.TrackLooseObject(loot.gameObject, true);
 
-                GUILayout.Space(5);
-                if (GUILayout.Button($"✦ Spawn Corpse: {currentEnemy} ✦", DarkFantasyPixelArtTheme.EmeraldButtonStyle, GUILayout.Height(30)))
+                for (int i = 0; i < items.Count; i++)
                 {
-                    SpawnCorpseInFrontOfPlayer(currentEnemy);
+                    if (items[i] != null)
+                        loot.Items.AddItem(items[i]);
                 }
 
-                GUILayout.Space(5);
-                GUILayout.Label("Quick Corpse Spawns:");
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Rat"))
-                    SpawnCorpseInFrontOfPlayer(MobileTypes.Rat);
-                if (GUILayout.Button("Skeleton"))
-                    SpawnCorpseInFrontOfPlayer(MobileTypes.SkeletalWarrior);
-                if (GUILayout.Button("Zombie"))
-                    SpawnCorpseInFrontOfPlayer(MobileTypes.Zombie);
-                GUILayout.EndHorizontal();
-
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Thief"))
-                    SpawnCorpseInFrontOfPlayer(MobileTypes.Thief);
-                if (GUILayout.Button("Bear"))
-                    SpawnCorpseInFrontOfPlayer(MobileTypes.GrizzlyBear);
-                if (GUILayout.Button("Orc"))
-                    SpawnCorpseInFrontOfPlayer(MobileTypes.Orc);
-                GUILayout.EndHorizontal();
-
-                // Section 2: Spawn Chests & Treasures
-                GUILayout.Space(8);
-                GUILayout.Label("✦ 2. COFRES & TESOROS ✦", DarkFantasyPixelArtTheme.SectionBannerStyle, GUILayout.ExpandWidth(true));
-                GUILayout.Space(4);
-                if (GUILayout.Button("Spawn Dungeon Chest (Treasure Mix)", DarkFantasyPixelArtTheme.GoldButtonStyle, GUILayout.Height(26)))
-                {
-                    SpawnChestInFrontOfPlayer("Dungeon Chest");
-                }
-                if (GUILayout.Button("Spawn Gold Pile (500 Gold)", DarkFantasyPixelArtTheme.GoldButtonStyle, GUILayout.Height(26)))
-                {
-                    SpawnChestInFrontOfPlayer("Gold Pile");
-                }
-                if (GUILayout.Button("Spawn Weapon Cache (Assorted Weapons)", DarkFantasyPixelArtTheme.GoldButtonStyle, GUILayout.Height(26)))
-                {
-                    SpawnChestInFrontOfPlayer("Weapon Cache");
-                }
-                if (GUILayout.Button("Spawn Magic & Potions Stash", DarkFantasyPixelArtTheme.GoldButtonStyle, GUILayout.Height(26)))
-                {
-                    SpawnChestInFrontOfPlayer("Magic & Potions");
-                }
-
-                // Section 3: Despawn Spawned Loot
-                GUILayout.Space(8);
-                GUILayout.Label("✦ 3. LIMPIEZA DE BOTÍN ✦", DarkFantasyPixelArtTheme.SectionBannerStyle, GUILayout.ExpandWidth(true));
-                GUILayout.Space(4);
-                GUILayout.BeginHorizontal();
-                if (GUILayout.Button("Despawn Last", DarkFantasyPixelArtTheme.CrimsonButtonStyle, GUILayout.Height(26)))
-                {
-                    DespawnLastLoot();
-                }
-                if (GUILayout.Button("Despawn All", DarkFantasyPixelArtTheme.CrimsonButtonStyle, GUILayout.Height(26)))
-                {
-                    DespawnAllLoot();
-                }
-                GUILayout.EndHorizontal();
-
-                // Section 4: Loot Forge
-                GUILayout.Space(8);
-                GUILayout.Label("✦ 4. FORJA DE OBJETOS PERSONALIZADOS (LOOT FORGE) ✦", DarkFantasyPixelArtTheme.SectionBannerStyle, GUILayout.ExpandWidth(true));
-                GUILayout.Space(4);
-
-                dmForgeGroupIndex = GUILayout.Toolbar(dmForgeGroupIndex, new string[] { "Armas", "Armaduras" });
-                GUILayout.Space(4);
-
-                if (dmForgeGroupIndex == 0) // Armas
-                {
-                    GUILayout.Label($"Arma: <color=#FFDF78><b>{dmForgeWeapons[dmForgeWeaponIndex]}</b></color>");
-                    GUILayout.BeginHorizontal();
-                    if (GUILayout.Button("< Prev Arma") && dmForgeWeaponIndex > 0)
-                        dmForgeWeaponIndex--;
-                    if (GUILayout.Button("Next Arma >") && dmForgeWeaponIndex < dmForgeWeapons.Length - 1)
-                        dmForgeWeaponIndex++;
-                    GUILayout.EndHorizontal();
-
-                    GUILayout.Space(3);
-                    GUILayout.Label($"Material: <color=#66DDFF><b>{dmForgeMaterials[dmForgeMaterialIndex]}</b></color>");
-                    GUILayout.BeginHorizontal();
-                    if (GUILayout.Button("< Prev Material") && dmForgeMaterialIndex > 0)
-                        dmForgeMaterialIndex--;
-                    if (GUILayout.Button("Next Material >") && dmForgeMaterialIndex < dmForgeMaterials.Length - 1)
-                        dmForgeMaterialIndex++;
-                    GUILayout.EndHorizontal();
-
-                    GUILayout.Space(4);
-                    GUILayout.Label("Destinatario para Entrega en Inventario:");
-                    DrawPartyMemberSelector(ref dmForgeSelectedConnId);
-
-                    GUILayout.Space(5);
-                    GUILayout.BeginHorizontal();
-                    if (GUILayout.Button("✦ Al Inventario ✦", DarkFantasyPixelArtTheme.EmeraldButtonStyle, GUILayout.Height(28)))
-                    {
-                        ForgeCustomWeapon(dmForgeWeapons[dmForgeWeaponIndex], dmForgeMaterials[dmForgeMaterialIndex], true, dmForgeSelectedConnId);
-                    }
-                    if (GUILayout.Button("✦ En Suelo (Público) ✦", DarkFantasyPixelArtTheme.GoldButtonStyle, GUILayout.Height(28)))
-                    {
-                        ForgeCustomWeapon(dmForgeWeapons[dmForgeWeaponIndex], dmForgeMaterials[dmForgeMaterialIndex], false, dmForgeSelectedConnId);
-                    }
-                    GUILayout.EndHorizontal();
-                }
-                else // Armaduras
-                {
-                    GUILayout.Label($"Pieza: <color=#FFDF78><b>{dmForgeArmors[dmForgeArmorIndex]}</b></color>");
-                    GUILayout.BeginHorizontal();
-                    if (GUILayout.Button("< Prev Pieza") && dmForgeArmorIndex > 0)
-                        dmForgeArmorIndex--;
-                    if (GUILayout.Button("Next Pieza >") && dmForgeArmorIndex < dmForgeArmors.Length - 1)
-                        dmForgeArmorIndex++;
-                    GUILayout.EndHorizontal();
-
-                    int safeMatIndex = Mathf.Clamp(dmForgeMaterialIndex, 0, dmForgeArmorMaterials.Length - 1);
-                    GUILayout.Space(3);
-                    GUILayout.Label($"Material: <color=#66DDFF><b>{dmForgeArmorMaterials[safeMatIndex]}</b></color>");
-                    GUILayout.BeginHorizontal();
-                    if (GUILayout.Button("< Prev Material") && dmForgeMaterialIndex > 0)
-                        dmForgeMaterialIndex--;
-                    if (GUILayout.Button("Next Material >") && dmForgeMaterialIndex < dmForgeArmorMaterials.Length - 1)
-                        dmForgeMaterialIndex++;
-                    GUILayout.EndHorizontal();
-
-                    GUILayout.Space(4);
-                    GUILayout.Label("Destinatario para Entrega en Inventario:");
-                    DrawPartyMemberSelector(ref dmForgeSelectedConnId);
-
-                    GUILayout.Space(5);
-                    GUILayout.BeginHorizontal();
-                    if (GUILayout.Button("✦ Al Inventario ✦", DarkFantasyPixelArtTheme.EmeraldButtonStyle, GUILayout.Height(28)))
-                    {
-                        ForgeCustomArmor(dmForgeArmors[dmForgeArmorIndex], dmForgeArmorMaterials[safeMatIndex], true, dmForgeSelectedConnId);
-                    }
-                    if (GUILayout.Button("✦ En Suelo (Público) ✦", DarkFantasyPixelArtTheme.GoldButtonStyle, GUILayout.Height(28)))
-                    {
-                        ForgeCustomArmor(dmForgeArmors[dmForgeArmorIndex], dmForgeArmorMaterials[safeMatIndex], false, dmForgeSelectedConnId);
-                    }
-                    GUILayout.EndHorizontal();
-                }
+                DFUNetworkLootRegistry.Register(loot.LoadID, loot);
+                spawnedLootContainers.Add(loot);
+                BroadcastLootSpawn(loot);
+                DaggerfallUI.AddHUDText($"[DM Loot] Generado '{loot.entityName}' con {items.Count} objeto(s) sincronizado para todos.");
             }
+
+            return loot;
         }
 
         private void RefreshCachedSettlementsIfNeeded()
@@ -6166,12 +6998,15 @@ namespace DaggerfallWorkshop.Game.Networking
                 itemsJson = SaveLoadManager.Serialize(typeof(ItemData_v1[]), itemArray, false);
             }
 
+            bool isInside = GameManager.Instance != null && GameManager.Instance.IsPlayerInside;
+            Vector3 worldPos = loot != null ? loot.transform.position : Vector3.zero;
             return new MsgSpawnLoot
             {
                 loadID = loot != null ? loot.LoadID : 0,
                 containerType = loot != null ? (int)loot.ContainerType : 0,
                 containerImage = loot != null ? (int)loot.ContainerImage : 0,
-                position = loot != null ? loot.transform.position : Vector3.zero,
+                position = ToWirePosition(worldPos, isInside),
+                isInside = isInside,
                 textureArchive = loot != null ? loot.TextureArchive : 0,
                 textureRecord = loot != null ? loot.TextureRecord : 0,
                 entityName = loot != null && loot.entityName != null ? loot.entityName : string.Empty,
@@ -6194,13 +7029,7 @@ namespace DaggerfallWorkshop.Game.Networking
 
         public DaggerfallLoot SpawnCorpseInFrontOfPlayer(MobileTypes mobileType)
         {
-            if (!NetworkSession.ShouldHandleSpawns)
-            {
-                LogLoot("[DM Tool] Only the Server / Host can spawn corpses.");
-                return null;
-            }
-
-            GameObject player = GameManager.Instance.PlayerObject;
+            GameObject player = GameManager.Instance != null ? GameManager.Instance.PlayerObject : null;
             if (player == null)
             {
                 LogLoot("[DM Tool] PlayerObject not found.");
@@ -6209,6 +7038,18 @@ namespace DaggerfallWorkshop.Game.Networking
 
             Transform playerTrans = player.transform;
             Vector3 spawnPos = playerTrans.position + (playerTrans.forward * 2.0f);
+            return SpawnCorpseAtPosition(mobileType, spawnPos);
+        }
+
+        public DaggerfallLoot SpawnCorpseAtPosition(MobileTypes mobileType, Vector3 worldPos)
+        {
+            if (!NetworkSession.ShouldHandleSpawns)
+            {
+                LogLoot("[DM Tool] Only the Server / Host can spawn corpses.");
+                return null;
+            }
+
+            Vector3 spawnPos = worldPos;
             RaycastHit hit;
             if (Physics.Raycast(spawnPos + Vector3.up * 1.5f, Vector3.down, out hit, 10f))
             {
@@ -6411,9 +7252,17 @@ namespace DaggerfallWorkshop.Game.Networking
                     ulong loadID = loot.LoadID;
                     DFUNetworkLootRegistry.Unregister(loadID);
 
+                    loot.suppressedNetworkDespawn = true;
                     if (NetworkServer.active)
                     {
-                        NetworkServer.SendToAll(new MsgDespawnLoot { loadID = loadID });
+                        bool isInside = GameManager.Instance != null && GameManager.Instance.IsPlayerInside;
+                        NetworkServer.SendToAll(new MsgDespawnLoot
+                        {
+                            loadID = loadID,
+                            position = ToWirePosition(loot.transform.position, isInside),
+                            isInside = isInside,
+                            isCorpse = loot.ContainerType == LootContainerTypes.CorpseMarker
+                        });
                     }
 
                     Destroy(loot.gameObject);
@@ -6442,9 +7291,17 @@ namespace DaggerfallWorkshop.Game.Networking
                     ulong loadID = loot.LoadID;
                     DFUNetworkLootRegistry.Unregister(loadID);
 
+                    loot.suppressedNetworkDespawn = true;
                     if (NetworkServer.active)
                     {
-                        NetworkServer.SendToAll(new MsgDespawnLoot { loadID = loadID });
+                        bool isInside = GameManager.Instance != null && GameManager.Instance.IsPlayerInside;
+                        NetworkServer.SendToAll(new MsgDespawnLoot
+                        {
+                            loadID = loadID,
+                            position = ToWirePosition(loot.transform.position, isInside),
+                            isInside = isInside,
+                            isCorpse = loot.ContainerType == LootContainerTypes.CorpseMarker
+                        });
                     }
 
                     Destroy(loot.gameObject);
@@ -6541,6 +7398,49 @@ namespace DaggerfallWorkshop.Game.Networking
             }
         }
 
+        private bool IsWeathermancerModEnabled()
+        {
+            if (cachedWeathermancerEnabled.HasValue)
+                return cachedWeathermancerEnabled.Value;
+            if (DaggerfallWorkshop.Game.Utility.ModSupport.ModManager.Instance?.Mods == null)
+                return false;
+            foreach (var m in DaggerfallWorkshop.Game.Utility.ModSupport.ModManager.Instance.Mods)
+            {
+                if (m != null && m.Enabled && !string.IsNullOrEmpty(m.FileName) && m.FileName.ToLowerInvariant().Contains("weathermancer"))
+                {
+                    cachedWeathermancerEnabled = true;
+                    return true;
+                }
+            }
+            cachedWeathermancerEnabled = false;
+            return false;
+        }
+
+        private void OnClientLocalWeatherChanged(WeatherType weather)
+        {
+            // When a pure Client casts a Weathermancer spell, request authoritative weather sync from the Host
+            if (NetworkSession.IsHost || !NetworkClient.isConnected || suppressClientWeatherEcho)
+                return;
+            if (!IsInActive3DWorld() || !IsWeathermancerModEnabled())
+                return;
+
+            LogWeather($"[DFU Weather] Client Weathermancer changed weather to {weather}. Requesting server broadcast.");
+            NetworkClient.Send(new MsgWeatherSync { weatherType = (byte)weather, isImmediate = false });
+        }
+
+        private void OnServerReceiveClientWeatherRequest(NetworkConnection conn, MsgWeatherSync msg)
+        {
+            if (!NetworkServer.active || !IsWeathermancerModEnabled())
+                return;
+
+            WeatherType requested = (WeatherType)msg.weatherType;
+            LogWeather($"[DFU Weather] Server applying Weathermancer spell from conn {conn?.connectionId}: {requested}");
+            WeatherManager wm = GameManager.Instance != null ? GameManager.Instance.WeatherManager : null;
+            if (wm != null)
+                wm.SetWeather(requested);
+            BroadcastWeather(requested, false);
+        }
+
         private void OnClientReceiveWeatherSync(MsgWeatherSync msg)
         {
             if (NetworkSession.IsHost)
@@ -6552,7 +7452,15 @@ namespace DaggerfallWorkshop.Game.Networking
             WeatherManager wm = GameManager.Instance != null ? GameManager.Instance.WeatherManager : null;
             if (wm != null)
             {
-                wm.SetWeather(targetWeather);
+                suppressClientWeatherEcho = true;
+                try
+                {
+                    wm.SetWeather(targetWeather);
+                }
+                finally
+                {
+                    suppressClientWeatherEcho = false;
+                }
             }
         }
 
@@ -7141,9 +8049,10 @@ namespace DaggerfallWorkshop.Game.Networking
             }
 
             // Caso 12 fix: Transition out of interior or dungeon to prevent black void bug
+            bool wasInDungeon = GameManager.Instance.PlayerEnterExit != null && GameManager.Instance.PlayerEnterExit.IsPlayerInsideDungeon;
             if (GameManager.Instance.PlayerEnterExit != null && GameManager.Instance.PlayerEnterExit.IsPlayerInside)
             {
-                if (GameManager.Instance.PlayerEnterExit.IsPlayerInsideDungeon)
+                if (wasInDungeon)
                 {
                     GameManager.Instance.PlayerEnterExit.TransitionDungeonExteriorImmediate();
                     GameManager.Instance.PlayerEnterExit.EnableExteriorParent();
@@ -7172,10 +8081,14 @@ namespace DaggerfallWorkshop.Game.Networking
             GameManager.Instance.StreamingWorld.RestoreWorldCompensationHeight(0);
             GameManager.Instance.StreamingWorld.TeleportToCoordinates(mapPixelX, mapPixelY, StreamingWorld.RepositionMethods.DirectionFromStartMarker);
 
-            // Ensure exterior parent is active and player cleared of falling damage
+            // Ensure exterior parent is active, exterior transition listeners are notified when leaving a dungeon, and player cleared of falling damage
             if (GameManager.Instance.PlayerEnterExit != null)
             {
                 GameManager.Instance.PlayerEnterExit.EnableExteriorParent();
+                if (wasInDungeon)
+                {
+                    GameManager.Instance.PlayerEnterExit.NotifyNetworkExteriorTransition(true);
+                }
             }
 
             if (GameManager.Instance.AcrobatMotor != null)
@@ -7315,13 +8228,14 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private void OnServerReceivePlayerCrime(NetworkConnection conn, MsgPlayerCrime msg)
         {
-            LogNetwork($"[DFU Crime] Received crime event from client {conn.connectionId}: type={msg.crimeType} at {msg.playerPosition}");
+            Vector3 localCrimePos = FromWirePosition(msg.playerPosition, msg.isInside || msg.isInsideDungeon);
+            LogNetwork($"[DFU Crime] Received crime event from client {conn.connectionId}: type={msg.crimeType} at {localCrimePos}");
             LastCrimeConnId = conn.connectionId;
             RegisterCrimeConnection(conn.connectionId);
-            DeactivateAuthoritativeCivilian(msg.civilianPoolIndex, msg.mapID, msg.playerPosition);
+            DeactivateAuthoritativeCivilian(msg.civilianPoolIndex, msg.mapID, localCrimePos);
             if (GameManager.Instance.PlayerEntity != null)
             {
-                GameManager.Instance.PlayerEntity.SpawnCityGuardsAtPosition(msg.playerPosition, true, msg.isInside, msg.isInsideDungeon, msg.buildingKey);
+                GameManager.Instance.PlayerEntity.SpawnCityGuardsAtPosition(localCrimePos, true, msg.isInside, msg.isInsideDungeon, msg.buildingKey);
             }
         }
 
@@ -9718,7 +10632,7 @@ namespace DaggerfallWorkshop.Game.Networking
                     faceRecordId = item.npc.PersonFaceRecordId,
                     isGuard = item.npc.IsGuard,
                     nameNPC = item.npc.NameNPC ?? string.Empty,
-                    position = item.npc.transform.position,
+                    position = ToWirePosition(item.npc.transform.position, false),
                     yaw = item.npc.transform.eulerAngles.y,
                     isIdle = isIdle,
                     moveCount = moves
@@ -9898,7 +10812,8 @@ namespace DaggerfallWorkshop.Game.Networking
                     if (poolItem.npc.Motor != null)
                     {
                         poolItem.npc.Motor.isClientProxy = true;
-                        poolItem.npc.Motor.SetNetworkTarget(civ.position, civ.yaw, civ.isIdle, civ.moveCount);
+                        Vector3 localCivPos = FromWirePosition(civ.position, false);
+                        poolItem.npc.Motor.SetNetworkTarget(localCivPos, civ.yaw, civ.isIdle, civ.moveCount);
                     }
 
                     // Synchronize identity and appearance whenever any attribute differs
@@ -10012,6 +10927,7 @@ namespace DaggerfallWorkshop.Game.Networking
                 : (GameManager.Instance.PlayerObject != null ? GameManager.Instance.PlayerObject.transform.position + Vector3.up * 1.5f : Vector3.zero);
             Vector3 dir = GameManager.Instance.MainCamera != null ? GameManager.Instance.MainCamera.transform.forward : Vector3.forward;
 
+            bool isInside = GameManager.Instance.PlayerEnterExit != null && GameManager.Instance.PlayerEnterExit.IsPlayerInside;
             MsgCastSpell msg = new MsgCastSpell
             {
                 casterConnectionId = NetworkSession.IsHost ? 0 : localConnectionId,
@@ -10019,10 +10935,45 @@ namespace DaggerfallWorkshop.Game.Networking
                 spellName = readySpell.Settings.Name,
                 elementType = readySpell.Settings.ElementType,
                 targetType = readySpell.Settings.TargetType,
-                origin = origin,
-                direction = dir
+                origin = ToWirePosition(origin, isInside),
+                direction = dir,
+                movementSpeed = 0f
             };
 
+            SendCastSpellMessage(msg);
+        }
+
+        /// <summary>
+        /// Broadcasts a directly instantiated player DaggerfallMissile (such as Dragon Rider fireballs)
+        /// so all remote peers see the projectile fly and explode in real time.
+        /// </summary>
+        public void BroadcastLocalSpellMissile(DaggerfallMissile missile, Vector3 origin, Vector3 direction)
+        {
+            if (missile == null || !NetworkSession.IsActive)
+                return;
+
+            bool isInside = GameManager.Instance.PlayerEnterExit != null && GameManager.Instance.PlayerEnterExit.IsPlayerInside;
+            string spellName = (missile.Payload != null && !string.IsNullOrEmpty(missile.Payload.Settings.Name))
+                ? missile.Payload.Settings.Name
+                : "Spell Missile";
+
+            MsgCastSpell msg = new MsgCastSpell
+            {
+                casterConnectionId = NetworkSession.IsHost ? 0 : localConnectionId,
+                casterName = GameManager.Instance.PlayerEntity != null ? GameManager.Instance.PlayerEntity.Name : "Player",
+                spellName = spellName,
+                elementType = missile.ElementType != ElementTypes.None ? missile.ElementType : ElementTypes.Fire,
+                targetType = missile.TargetType != TargetTypes.None ? missile.TargetType : TargetTypes.AreaAtRange,
+                origin = ToWirePosition(origin, isInside),
+                direction = direction != Vector3.zero ? direction.normalized : Vector3.forward,
+                movementSpeed = missile.MovementSpeed
+            };
+
+            SendCastSpellMessage(msg);
+        }
+
+        private void SendCastSpellMessage(MsgCastSpell msg)
+        {
             if (NetworkServer.active)
             {
                 foreach (var kvp in NetworkServer.connections)
@@ -10037,6 +10988,27 @@ namespace DaggerfallWorkshop.Game.Networking
             {
                 NetworkClient.Send(msg);
             }
+        }
+
+        /// <summary>
+        /// Forwards a Client's ranged spell or dragon breath hit on a Host-owned enemy to the Server.
+        /// </summary>
+        public void SendRangedSpellHitToServer(ulong targetEntityId, Vector3 hitPos, Vector3 hitDir, int damage)
+        {
+            if (!NetworkClient.isConnected || NetworkSession.IsHost || targetEntityId == 0 || damage <= 0)
+                return;
+
+            NetworkClient.Send(new MsgAttackEntity
+            {
+                entityId = targetEntityId,
+                hitPosition = hitPos,
+                hitDirection = hitDir,
+                weaponType = -1, // Ranged elemental magic / dragon breath
+                weaponMaterial = (int)WeaponMaterialTypes.Daedric,
+                animTimeMs = 0,
+                isEnemyFacingAway = false,
+                damage = Mathf.Clamp(damage, 1, 150)
+            });
         }
 
         private void OnServerReceiveCastSpell(NetworkConnection conn, MsgCastSpell msg)
@@ -10116,19 +11088,31 @@ namespace DaggerfallWorkshop.Game.Networking
                         DaggerfallMissile missile = GameManager.Instance.PlayerEffectManager.InstantiateSpellMissile(elemType);
                         if (missile != null)
                         {
+                            missile.SuppressNetworkBroadcast = true;
                             missile.TargetType = msg.targetType;
                             missile.ElementType = elemType;
                             missile.Payload = null; // Visual only on remote peers
                             missile.Caster = puppet != null ? puppet.EntityBehaviour : null;
+                            if (msg.movementSpeed > 0.1f)
+                                missile.MovementSpeed = msg.movementSpeed;
 
+                            bool localInside = GameManager.Instance.PlayerEnterExit != null && GameManager.Instance.PlayerEnterExit.IsPlayerInside;
                             Vector3 spawnDir = msg.direction != Vector3.zero ? msg.direction.normalized : Vector3.forward;
-                            Vector3 spawnPos = msg.origin + spawnDir * 1.2f;
+                            Vector3 localOrigin = FromWirePosition(msg.origin, localInside);
+                            Vector3 spawnPos = localOrigin + spawnDir * 1.2f;
                             missile.CustomAimPosition = spawnPos;
                             missile.CustomAimDirection = spawnDir;
                             missile.transform.position = spawnPos;
 
                             // Ensure billboard sprite animations are explicitly created immediately
                             missile.UseSpellBillboardAnims(0, false);
+
+                            // Enlarge Dragon Rider breath fireballs & spawn lingering ground flames on impact
+                            if (!string.IsNullOrEmpty(msg.spellName) && msg.spellName.StartsWith("Dragon ", StringComparison.OrdinalIgnoreCase))
+                            {
+                                missile.transform.localScale = Vector3.one * 2.2f;
+                                DMModAbilitiesController.Instance?.TrackRemoteMissileForImpactFlames(missile.gameObject, elemType);
+                            }
 
                             // Do NOT set isTrigger = true or isKinematic = true during flight! That stops the missile at frame 0.
                             // Ignore collisions with players/puppets so it flies cleanly without physical push
@@ -10262,7 +11246,7 @@ namespace DaggerfallWorkshop.Game.Networking
             try
             {
                 NativePlayerPuppet puppet = null;
-                if (msg.shooterConnectionId >= 0 && remotePlayerPuppets.TryGetValue(msg.shooterConnectionId, out NativePlayerPuppet p))
+                if (msg.shooterConnectionId != -1 && remotePlayerPuppets.TryGetValue(msg.shooterConnectionId, out NativePlayerPuppet p))
                 {
                     puppet = p;
                 }
@@ -10864,6 +11848,11 @@ namespace DaggerfallWorkshop.Game.Networking
         public int localLobbyLevel = 1;
         public bool localLobbyIsReady = false;
         public bool isCreatingCharacterForLobby = false;
+        public Player.CharacterDocument pendingLobbyCharacterDocument = null;
+
+        // Host/DM Campaign mode & exterior starting locations for New Campaigns
+        public CampaignStartConfigDTO lobbyCampaignConfig = new CampaignStartConfigDTO();
+        internal CampaignSpawnAssignmentDTO pendingNewCampaignSpawnAfterLoad = null;
 
         /// <summary>
         /// Collects all currently enabled .dfmod filenames on this machine.
@@ -10987,8 +11976,19 @@ namespace DaggerfallWorkshop.Game.Networking
                 ? new string[0]
                 : msg.activeModsJson.Split(new char[] { '|' }, StringSplitOptions.RemoveEmptyEntries);
 
-            string[] hostMods = GetLocalActiveModList();
-            EvaluateModCompatibility(hostMods, clientMods, out bool isCompat, out string summary);
+            bool isCompat;
+            string summary;
+            if (DFUModSyncController.Instance != null &&
+                DFUModSyncController.Instance.TryGetVerifiedClientParity(conn.connectionId, out bool shaMatch, out string shaSummary))
+            {
+                isCompat = shaMatch;
+                summary = shaSummary;
+            }
+            else
+            {
+                string[] hostMods = GetLocalActiveModList();
+                EvaluateModCompatibility(hostMods, clientMods, out isCompat, out summary);
+            }
 
             LogNetwork($"[DFU Lobby] Server received client update from conn {conn.connectionId}: Name='{msg.playerName}', Mode={msg.selectionMode}, Ready={msg.isReady}, ModsCount={clientMods.Length}");
 
@@ -11068,11 +12068,15 @@ namespace DaggerfallWorkshop.Game.Networking
             if (!NetworkServer.active)
                 return;
 
+            if (lobbyCampaignConfig == null)
+                lobbyCampaignConfig = new CampaignStartConfigDTO();
+
             LobbyRosterBundle bundle = new LobbyRosterBundle
             {
                 sessionMode = localLobbySelectionMode,
                 hostRequiredMods = GetLocalActiveModList(),
-                players = new List<LobbyPlayerDTO>(serverLobbyPlayers.Values)
+                players = new List<LobbyPlayerDTO>(serverLobbyPlayers.Values),
+                campaignConfig = lobbyCampaignConfig
             };
 
             currentLobbyRoster = bundle;
@@ -11093,6 +12097,8 @@ namespace DaggerfallWorkshop.Game.Networking
                 if (bundle != null)
                 {
                     currentLobbyRoster = bundle;
+                    if (!NetworkServer.active && bundle.campaignConfig != null)
+                        lobbyCampaignConfig = bundle.campaignConfig;
                     LogNetwork($"[DFU Lobby] Client received LobbyRosterBundle with {bundle.players.Count} player(s).");
                     OnLobbyRosterUpdatedEvent?.Invoke();
                 }
@@ -11117,30 +12123,143 @@ namespace DaggerfallWorkshop.Game.Networking
             return true;
         }
 
+        public void SetHostCampaignConfig(CampaignStartConfigDTO config)
+        {
+            if (config == null)
+                return;
+            lobbyCampaignConfig = config;
+            if (NetworkServer.active)
+                BroadcastLobbyState();
+        }
+
+        private bool IsLobbyPlayerNewCharacter(int connId)
+        {
+            if (currentLobbyRoster != null && currentLobbyRoster.players != null)
+            {
+                for (int i = 0; i < currentLobbyRoster.players.Count; i++)
+                {
+                    LobbyPlayerDTO p = currentLobbyRoster.players[i];
+                    if (p != null && p.connectionId == connId)
+                        return p.selectionMode == 1;
+                }
+            }
+
+            int myConnId = NetworkSession.IsHost ? 0 : localConnectionId;
+            if (connId == myConnId)
+                return localLobbySelectionMode == 1;
+
+            return false;
+        }
+
+        public CampaignSpawnAssignmentDTO ResolveSpawnAssignmentForConnection(CampaignStartConfigDTO cfg, int connId)
+        {
+            if (cfg == null)
+                return null;
+
+            bool isNewChar = IsLobbyPlayerNewCharacter(connId);
+
+            // Per-character mode: allow mixing Map Town and Savegame location per player
+            if (!cfg.sameLocationForAll && cfg.perPlayerSpawns != null)
+            {
+                foreach (var sp in cfg.perPlayerSpawns)
+                {
+                    if (sp != null && sp.connectionId == connId)
+                    {
+                        if (sp.useSaveLocation && !isNewChar)
+                            return null;
+                        if (sp.mapPixelX != 0 || sp.mapPixelY != 0)
+                            return sp;
+                    }
+                }
+            }
+
+            // Shared mode (or fallback for players not yet listed in perPlayerSpawns)
+            if (cfg.sameLocationForAll)
+            {
+                if (cfg.sharedSpawn != null && cfg.sharedSpawn.useSaveLocation && !isNewChar)
+                    return null;
+                if (cfg.campaignMode == 2 && (cfg.sharedSpawn == null || cfg.sharedSpawn.useSaveLocation) && !isNewChar)
+                    return null;
+                if (cfg.sharedSpawn != null && (cfg.sharedSpawn.mapPixelX != 0 || cfg.sharedSpawn.mapPixelY != 0))
+                    return cfg.sharedSpawn;
+                return null;
+            }
+
+            if (cfg.campaignMode == 2 && !isNewChar)
+                return null;
+
+            if (cfg.sharedSpawn != null && (!cfg.sharedSpawn.useSaveLocation || isNewChar) && (cfg.sharedSpawn.mapPixelX != 0 || cfg.sharedSpawn.mapPixelY != 0))
+                return cfg.sharedSpawn;
+
+            return null;
+        }
+
         public void HostLaunchLobbySession()
         {
             if (!NetworkServer.active)
                 return;
 
-            DFUModSyncController.Instance?.BroadcastHostModSettings();
+            try
+            {
+                DFUModSyncController.Instance?.BroadcastHostModSettings(onlyUnsynced: true);
+            }
+            catch (Exception ex)
+            {
+                Debug.LogError($"[DFU Lobby] BroadcastHostModSettings failed during launch (continuing launch): {ex}");
+            }
+
+            if (lobbyCampaignConfig == null)
+                lobbyCampaignConfig = new CampaignStartConfigDTO();
 
             int launchMode = localLobbySelectionMode != 0 ? localLobbySelectionMode : 2;
+            string cfgJson = SaveLoadManager.Serialize(typeof(CampaignStartConfigDTO), lobbyCampaignConfig, false);
+
             NetworkServer.SendToAll(new MsgLobbyLaunchSession
             {
                 sessionMode = launchMode,
-                hostSaveKey = localLobbySaveKey
+                hostSaveKey = localLobbySaveKey,
+                campaignMode = lobbyCampaignConfig.campaignMode,
+                campaignConfigJson = cfgJson
             });
         }
 
         private void OnClientReceiveLobbyLaunchSession(MsgLobbyLaunchSession msg)
         {
-            LogNetwork($"[DFU Lobby] Launching multiplayer session into 3D world (Mode={msg.sessionMode})...");
-            ExecuteLocalLobbyLaunch();
+            CampaignStartConfigDTO cfg = lobbyCampaignConfig;
+            if (!string.IsNullOrEmpty(msg.campaignConfigJson))
+            {
+                try
+                {
+                    CampaignStartConfigDTO parsed = SaveLoadManager.Deserialize(typeof(CampaignStartConfigDTO), msg.campaignConfigJson) as CampaignStartConfigDTO;
+                    if (parsed != null)
+                        cfg = parsed;
+                }
+                catch (Exception ex)
+                {
+                    LogNetwork($"[DFU Lobby] Failed parsing CampaignStartConfigDTO: {ex.Message}");
+                }
+            }
+
+            int myConnId = NetworkSession.IsHost ? 0 : localConnectionId;
+            CampaignSpawnAssignmentDTO mySpawn = ResolveSpawnAssignmentForConnection(cfg, myConnId);
+            bool applyMapSpawn = mySpawn != null
+                && (!mySpawn.useSaveLocation || localLobbySelectionMode == 1)
+                && (mySpawn.mapPixelX != 0 || mySpawn.mapPixelY != 0);
+            int effectiveSpawnMode = applyMapSpawn ? 1 : 2;
+
+            LogNetwork($"[DFU Lobby] Launching multiplayer session into 3D world (Mode={msg.sessionMode}, EffectiveSpawnMode={effectiveSpawnMode}, Spawn={(applyMapSpawn ? mySpawn.locationName : "Savegame/Default")})...");
+            ExecuteLocalLobbyLaunch(effectiveSpawnMode, applyMapSpawn ? mySpawn : null);
         }
 
         public void ExecuteLocalLobbyLaunch()
         {
+            ExecuteLocalLobbyLaunch(2, null);
+        }
+
+        public void ExecuteLocalLobbyLaunch(int campaignMode, CampaignSpawnAssignmentDTO assignedExteriorSpawn)
+        {
             isCreatingCharacterForLobby = false;
+            pendingNewCampaignSpawnAfterLoad = null;
 
             if (InputManager.Instance != null)
             {
@@ -11164,15 +12283,40 @@ namespace DaggerfallWorkshop.Game.Networking
             }
 
             StartGameBehaviour startGameBehaviour = FindObjectOfType<StartGameBehaviour>();
+            if (startGameBehaviour != null && pendingLobbyCharacterDocument != null && localLobbySelectionMode == 1)
+            {
+                startGameBehaviour.CharacterDocument = pendingLobbyCharacterDocument;
+            }
 
             if (localLobbySelectionMode == 1 && startGameBehaviour != null && startGameBehaviour.CharacterDocument != null)
             {
-                // Launch newly created character from wizard
+                // Apply DM New Campaign exterior starting location if assigned
+                if (campaignMode == 1 && assignedExteriorSpawn != null && (assignedExteriorSpawn.mapPixelX != 0 || assignedExteriorSpawn.mapPixelY != 0))
+                {
+                    startGameBehaviour.useCustomStartLocation = true;
+                    startGameBehaviour.customStartMapPixelX = assignedExteriorSpawn.mapPixelX;
+                    startGameBehaviour.customStartMapPixelY = assignedExteriorSpawn.mapPixelY;
+                    startGameBehaviour.customStartForceExterior = true;
+                    startGameBehaviour.customStartLocationName = assignedExteriorSpawn.locationName;
+                    startGameBehaviour.customStartRegionName = assignedExteriorSpawn.regionName;
+                }
+                else
+                {
+                    startGameBehaviour.useCustomStartLocation = false;
+                }
+
+                // Launch newly created character from creator
                 startGameBehaviour.StartMethod = StartGameBehaviour.StartMethods.NewCharacter;
             }
             else if (localLobbySelectionMode == 2 && localLobbySaveKey >= 0 && GameManager.Instance.SaveLoadManager != null)
             {
-                // Load selected saved character
+                // In a New Campaign, warp the loaded character to the DM's assigned exterior town right after load.
+                // In an Existing Campaign (campaignMode == 2), keep their exact last saved position.
+                if (campaignMode == 1 && assignedExteriorSpawn != null && (assignedExteriorSpawn.mapPixelX != 0 || assignedExteriorSpawn.mapPixelY != 0))
+                {
+                    pendingNewCampaignSpawnAfterLoad = assignedExteriorSpawn;
+                }
+
                 GameManager.Instance.SaveLoadManager.EnumerateSaves();
                 GameManager.Instance.SaveLoadManager.Load(localLobbySaveKey);
             }
@@ -11183,10 +12327,21 @@ namespace DaggerfallWorkshop.Game.Networking
                 int recentKey = GameManager.Instance.SaveLoadManager.FindMostRecentSave();
                 if (recentKey >= 0)
                 {
+                    if (campaignMode == 1 && assignedExteriorSpawn != null && (assignedExteriorSpawn.mapPixelX != 0 || assignedExteriorSpawn.mapPixelY != 0))
+                        pendingNewCampaignSpawnAfterLoad = assignedExteriorSpawn;
                     GameManager.Instance.SaveLoadManager.Load(recentKey);
                 }
                 else if (startGameBehaviour != null)
                 {
+                    if (campaignMode == 1 && assignedExteriorSpawn != null && (assignedExteriorSpawn.mapPixelX != 0 || assignedExteriorSpawn.mapPixelY != 0))
+                    {
+                        startGameBehaviour.useCustomStartLocation = true;
+                        startGameBehaviour.customStartMapPixelX = assignedExteriorSpawn.mapPixelX;
+                        startGameBehaviour.customStartMapPixelY = assignedExteriorSpawn.mapPixelY;
+                        startGameBehaviour.customStartForceExterior = true;
+                        startGameBehaviour.customStartLocationName = assignedExteriorSpawn.locationName;
+                        startGameBehaviour.customStartRegionName = assignedExteriorSpawn.regionName;
+                    }
                     startGameBehaviour.StartMethod = StartGameBehaviour.StartMethods.NewCharacter;
                 }
             }

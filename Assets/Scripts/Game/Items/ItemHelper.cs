@@ -1308,6 +1308,109 @@ namespace DaggerfallWorkshop.Game.Items
             ItemCollection items = playerEntity.Items;
             ItemEquipTable equipTable = playerEntity.ItemEquipTable;
 
+            // If player configured starting loadout via the Dark Fantasy Outfitter step, grant exactly those items + remaining gold
+            if (characterDocument != null && characterDocument.useCustomStartingGear)
+            {
+                // All characters always receive a free spellbook
+                items.AddItem(ItemBuilder.CreateItem(ItemGroups.MiscItems, (int)MiscItems.Spellbook));
+
+                if (characterDocument.startingGearItems != null)
+                {
+                    foreach (StartingGearEntry entry in characterDocument.startingGearItems)
+                    {
+                        if (entry == null || entry.quantity <= 0)
+                            continue;
+
+                        if (entry.isHealingPotion)
+                        {
+                            // Classic Healing Potion key (index 2 in PotionRecipe.classicRecipeKeys = 4975678)
+                            int healKey = MagicAndEffects.PotionRecipe.classicRecipeKeys[2];
+                            DaggerfallUnityItem potion = ItemBuilder.CreatePotion(healKey, entry.quantity);
+                            items.AddItem(potion);
+                            continue;
+                        }
+
+                        if (entry.itemGroup == ItemGroups.Weapons)
+                        {
+                            Weapons weaponType = (Weapons)entry.templateIndex;
+                            WeaponMaterialTypes mat = (WeaponMaterialTypes)entry.materialValue;
+                            if (weaponType == Weapons.Arrow)
+                            {
+                                DaggerfallUnityItem arrows = ItemBuilder.CreateWeapon(Weapons.Arrow, mat);
+                                arrows.stackCount = entry.quantity;
+                                items.AddItem(arrows);
+                            }
+                            else
+                            {
+                                for (int q = 0; q < entry.quantity; q++)
+                                {
+                                    DaggerfallUnityItem weapon = ItemBuilder.CreateWeapon(weaponType, mat);
+                                    items.AddItem(weapon);
+                                    if (entry.autoEquip && q == 0)
+                                        equipTable.EquipItem(weapon, false, false);
+                                }
+                            }
+                            continue;
+                        }
+
+                        if (entry.itemGroup == ItemGroups.Armor)
+                        {
+                            Armor armorType = (Armor)entry.templateIndex;
+                            ArmorMaterialTypes mat = (ArmorMaterialTypes)entry.materialValue;
+                            for (int q = 0; q < entry.quantity; q++)
+                            {
+                                DaggerfallUnityItem armor = ItemBuilder.CreateArmor(playerEntity.Gender, playerEntity.Race, armorType, mat);
+                                items.AddItem(armor);
+                                if (entry.autoEquip && q == 0)
+                                    equipTable.EquipItem(armor, false, false);
+                            }
+                            continue;
+                        }
+
+                        if (entry.isClothing)
+                        {
+                            for (int q = 0; q < entry.quantity; q++)
+                            {
+                                DaggerfallUnityItem clothing;
+                                if (playerEntity.Gender == Genders.Female && entry.femaleTemplateIndex >= 0)
+                                {
+                                    clothing = ItemBuilder.CreateWomensClothing((WomensClothing)entry.femaleTemplateIndex, playerEntity.Race);
+                                }
+                                else
+                                {
+                                    clothing = ItemBuilder.CreateMensClothing((MensClothing)entry.templateIndex, playerEntity.Race);
+                                }
+                                clothing.dyeColor = ItemBuilder.RandomClothingDye();
+                                items.AddItem(clothing);
+                                if (entry.autoEquip && q == 0)
+                                    equipTable.EquipItem(clothing, false, false);
+                            }
+                            continue;
+                        }
+
+                        // Custom mod items (e.g., Climates & Calories food/waterskin/camp gear) & standard utility items
+                        for (int q = 0; q < entry.quantity; q++)
+                        {
+                            try
+                            {
+                                DaggerfallUnityItem misc = ItemBuilder.CreateItem(entry.itemGroup, entry.templateIndex);
+                                if (misc != null)
+                                    items.AddItem(misc);
+                            }
+                            catch (Exception ex)
+                            {
+                                DaggerfallUnity.LogMessage($"[DFU StartingGear] Skipped unavailable item '{entry.displayName}' (template {entry.templateIndex}): {ex.Message}");
+                                break;
+                            }
+                        }
+                    }
+                }
+
+                // Remaining unspent starting gold from budget
+                playerEntity.GoldPieces += Mathf.Max(0, characterDocument.startingGold);
+                return;
+            }
+
             // Starting clothes are gender-specific
             DaggerfallUnityItem shortShirt = null;
             DaggerfallUnityItem casualPants = null;

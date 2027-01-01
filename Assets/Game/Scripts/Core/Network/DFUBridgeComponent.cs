@@ -18,21 +18,27 @@ namespace DaggerfallWorkshop.Game.Network
 
         public virtual void RegisterBridge()
         {
-            if (DFUNetworkManager.Instance != null)
+            DFUNetworkManager manager = DFUNetworkManager.EnsureInstance();
+            if (manager != null)
             {
-                DFUNetworkManager.Instance.Registry.Register(this);
+                manager.Registry.Register(this);
             }
             else
             {
-                Debug.LogWarning($"[DFU Native] NetworkManager no listo aún para {gameObject.name}");
+                Debug.LogWarning($"[DFU Native] NetworkManager not ready yet for {gameObject.name}");
             }
         }
 
         public virtual void UnregisterBridge()
         {
-            if (DFUNetworkManager.Instance != null)
+            DFUNetworkManager manager = DFUNetworkManager.Instance;
+            if (manager == null && DaggerfallWorkshop.Game.Networking.DFUNetworkManager.Instance != null)
             {
-                DFUNetworkManager.Instance.Registry.Unregister(NetworkId);
+                manager = DaggerfallWorkshop.Game.Networking.DFUNetworkManager.Instance.GetComponent<DFUNetworkManager>();
+            }
+            if (manager != null)
+            {
+                manager.Registry.Unregister(NetworkId);
             }
         }
 
@@ -72,8 +78,8 @@ namespace DaggerfallWorkshop.Game.Network
 
         private System.Collections.IEnumerator RegisterWithRetry()
         {
-            // Wait until the manager is initialized
-            while (DFUNetworkManager.Instance == null)
+            // Wait until the NAL manager or Mirror networking manager is initialized
+            while (DFUNetworkManager.EnsureInstance() == null)
             {
                 yield return null; // Wait for next frame
             }

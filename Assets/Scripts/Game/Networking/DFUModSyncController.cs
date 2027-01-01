@@ -6,6 +6,8 @@
 
 using System;
 using System.IO;
+using System.IO.Compression;
+using System.Text;
 using System.Collections.Generic;
 using System.Collections.Concurrent;
 using System.Security.Cryptography;
@@ -30,6 +32,19 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private const string BackupExtension = ".mp_backup.json";
         private const string SettingsFileName = "modsettings.json";
+        private const int ChunkSizeBytes = 12288; // 12 KB per KCP reliable packet, safely below Mirror's limits
+
+        private sealed class PendingChunkTransfer
+        {
+            public int transferId;
+            public int totalChunks;
+            public int receivedCount;
+            public byte[][] chunks;
+        }
+
+        private int nextTransferId = 1;
+        private readonly Dictionary<int, PendingChunkTransfer> serverPendingManifestTransfers = new Dictionary<int, PendingChunkTransfer>();
+        private PendingChunkTransfer clientPendingSettingsTransfer;
 
         // Thread-safe cached SHA-256 hashes: filePath -> (lastModifiedUtc, computedHash)
         private static readonly ConcurrentDictionary<string, (DateTime lastWrite, string hash)> hashCache =
@@ -38,6 +53,7 @@ namespace DaggerfallWorkshop.Game.Networking
         // Main-thread dispatch queue for async SHA-256 manifest completions
         private readonly ConcurrentQueue<Action> mainThreadQueue = new ConcurrentQueue<Action>();
         private readonly HashSet<int> syncedSettingsConnections = new HashSet<int>();
+        private readonly Dictionary<int, (bool isMatch, string summary)> verifiedClientParity = new Dictionary<int, (bool, string)>();
         private bool hasSentManifestForSession = false;
         private bool isComputingClientManifest = false;
         private bool isPrewarmingHashes = false;
@@ -91,6 +107,26 @@ namespace DaggerfallWorkshop.Game.Networking
         public void OnClientDisconnectedFromServer(int connectionId)
         {
             syncedSettingsConnections.Remove(connectionId);
+            verifiedClientParity.Remove(connectionId);
+            serverPendingManifestTransfers.Remove(connectionId);
+        }
+
+        public void RecordVerifiedClientParity(int connectionId, bool isMatch, string summary)
+        {
+            verifiedClientParity[connectionId] = (isMatch, summary ?? string.Empty);
+        }
+
+        public bool TryGetVerifiedClientParity(int connectionId, out bool isMatch, out string summary)
+        {
+            if (verifiedClientParity.TryGetValue(connectionId, out var entry))
+            {
+                isMatch = entry.isMatch;
+                summary = entry.summary;
+                return true;
+            }
+            isMatch = true;
+            summary = string.Empty;
+            return false;
         }
 
         #region Network Handlers Registration
@@ -100,6 +136,9 @@ namespace DaggerfallWorkshop.Game.Networking
             hasSentManifestForSession = false;
             isComputingClientManifest = false;
             syncedSettingsConnections.Clear();
+            verifiedClientParity.Clear();
+            serverPendingManifestTransfers.Clear();
+            clientPendingSettingsTransfer = null;
             PrewarmModHashesAsync();
 
             if (NetworkClient.active)
@@ -118,6 +157,9 @@ namespace DaggerfallWorkshop.Game.Networking
             hasSentManifestForSession = false;
             isComputingClientManifest = false;
             syncedSettingsConnections.Clear();
+            verifiedClientParity.Clear();
+            serverPendingManifestTransfers.Clear();
+            clientPendingSettingsTransfer = null;
 
             if (NetworkClient.active)
             {
@@ -329,10 +371,118 @@ namespace DaggerfallWorkshop.Game.Networking
                     };
 
                     string json = SaveLoadManager.Serialize(typeof(ModManifestBundle), bundle, false);
-                    NetworkClient.Send(new MsgModManifestReport { manifestBundleJson = json });
+                    SendChunkedManifestReport(json);
                     hasSentManifestForSession = true;
                 });
             });
+        }
+
+        private static byte[] CompressUtf8(string text)
+        {
+            byte[] raw = Encoding.UTF8.GetBytes(text ?? string.Empty);
+            using (var ms = new MemoryStream())
+            {
+                using (var gzip = new GZipStream(ms, CompressionMode.Compress, true))
+                {
+                    gzip.Write(raw, 0, raw.Length);
+                }
+                return ms.ToArray();
+            }
+        }
+
+        private static string DecompressUtf8(byte[] compressed)
+        {
+            if (compressed == null || compressed.Length == 0)
+                return string.Empty;
+
+            using (var input = new MemoryStream(compressed))
+            using (var gzip = new GZipStream(input, CompressionMode.Decompress))
+            using (var output = new MemoryStream())
+            {
+                gzip.CopyTo(output);
+                return Encoding.UTF8.GetString(output.ToArray());
+            }
+        }
+
+        private static List<byte[]> SplitIntoChunks(byte[] data)
+        {
+            List<byte[]> parts = new List<byte[]>();
+            if (data == null || data.Length == 0)
+            {
+                parts.Add(new byte[0]);
+                return parts;
+            }
+
+            for (int offset = 0; offset < data.Length; offset += ChunkSizeBytes)
+            {
+                int len = Math.Min(ChunkSizeBytes, data.Length - offset);
+                byte[] chunk = new byte[len];
+                Buffer.BlockCopy(data, offset, chunk, 0, len);
+                parts.Add(chunk);
+            }
+            return parts;
+        }
+
+        private static bool TryReassembleChunk(ref PendingChunkTransfer transfer, int transferId, int chunkIndex, int totalChunks, byte[] chunkData, out string reassembledJson)
+        {
+            reassembledJson = null;
+            if (totalChunks <= 0 || chunkIndex < 0 || chunkIndex >= totalChunks || chunkData == null)
+                return false;
+
+            if (transfer == null || transfer.transferId != transferId || transfer.totalChunks != totalChunks)
+            {
+                transfer = new PendingChunkTransfer
+                {
+                    transferId = transferId,
+                    totalChunks = totalChunks,
+                    receivedCount = 0,
+                    chunks = new byte[totalChunks][]
+                };
+            }
+
+            if (transfer.chunks[chunkIndex] == null)
+            {
+                transfer.chunks[chunkIndex] = chunkData;
+                transfer.receivedCount++;
+            }
+
+            if (transfer.receivedCount < transfer.totalChunks)
+                return false;
+
+            int totalLength = 0;
+            for (int i = 0; i < transfer.totalChunks; i++)
+                totalLength += transfer.chunks[i].Length;
+
+            byte[] combined = new byte[totalLength];
+            int offset = 0;
+            for (int i = 0; i < transfer.totalChunks; i++)
+            {
+                byte[] part = transfer.chunks[i];
+                Buffer.BlockCopy(part, 0, combined, offset, part.Length);
+                offset += part.Length;
+            }
+
+            transfer = null;
+            reassembledJson = DecompressUtf8(combined);
+            return true;
+        }
+
+        private void SendChunkedManifestReport(string json)
+        {
+            byte[] compressed = CompressUtf8(json);
+            List<byte[]> chunks = SplitIntoChunks(compressed);
+            int tid = nextTransferId++;
+            for (int i = 0; i < chunks.Count; i++)
+            {
+                NetworkClient.Send(new MsgModManifestReport
+                {
+                    manifestBundleJson = string.Empty,
+                    transferId = tid,
+                    chunkIndex = i,
+                    totalChunks = chunks.Count,
+                    compressedChunk = chunks[i]
+                });
+            }
         }
 
         private void OnClientReceiveModCompatibilityResponse(MsgModCompatibilityResponse msg)
@@ -378,11 +528,11 @@ namespace DaggerfallWorkshop.Game.Networking
 
             if (HasModConflicts)
             {
-                DaggerfallUI.AddHUDText($"<color=#FF5555>[MOD CATCHER] ¡Conflicto de Mods! El servidor requiere paridad 1:1 ({DiagnosticSummary}).</color>");
+                DaggerfallUI.AddHUDText($"[MOD CATCHER] Conflicto de Mods: el servidor requiere paridad 1:1 ({DiagnosticSummary}).");
             }
             else
             {
-                DaggerfallUI.AddHUDText("<color=#55FF55>[MOD CATCHER] Paridad 1:1 verificada con el Host. Listo para jugar.</color>");
+                DaggerfallUI.AddHUDText("[MOD CATCHER] Paridad 1:1 verificada con el Host. Listo para jugar.");
             }
         }
 
@@ -392,13 +542,41 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private void OnServerReceiveModManifestReport(NetworkConnection conn, MsgModManifestReport msg)
         {
-            if (conn == null || string.IsNullOrEmpty(msg.manifestBundleJson))
+            if (conn == null)
+                return;
+
+            string manifestJson = msg.manifestBundleJson;
+            if (msg.totalChunks > 0 && msg.compressedChunk != null)
+            {
+                serverPendingManifestTransfers.TryGetValue(conn.connectionId, out PendingChunkTransfer pending);
+                try
+                {
+                    bool complete = TryReassembleChunk(ref pending, msg.transferId, msg.chunkIndex, msg.totalChunks, msg.compressedChunk, out string decoded);
+                    if (pending != null)
+                        serverPendingManifestTransfers[conn.connectionId] = pending;
+                    else
+                        serverPendingManifestTransfers.Remove(conn.connectionId);
+
+                    if (!complete)
+                        return;
+
+                    manifestJson = decoded;
+                }
+                catch (Exception ex)
+                {
+                    serverPendingManifestTransfers.Remove(conn.connectionId);
+                    Debug.LogWarning($"[DFU ModSync] Failed to decompress manifest from conn {conn.connectionId}: {ex.Message}");
+                    return;
+                }
+            }
+
+            if (string.IsNullOrEmpty(manifestJson))
                 return;
 
             ModManifestBundle clientBundle = null;
             try
             {
-                clientBundle = SaveLoadManager.Deserialize(typeof(ModManifestBundle), msg.manifestBundleJson) as ModManifestBundle;
+                clientBundle = SaveLoadManager.Deserialize(typeof(ModManifestBundle), manifestJson) as ModManifestBundle;
             }
             catch (Exception ex)
             {
@@ -421,6 +599,8 @@ namespace DaggerfallWorkshop.Game.Networking
                 {
                     if (!NetworkServer.active || conn == null)
                         return;
+
+                    verifiedClientParity[targetConnId] = (isMatch, summary);
 
                     // Respond back to client
                     MsgModCompatibilityResponse resp = new MsgModCompatibilityResponse
@@ -539,11 +719,28 @@ namespace DaggerfallWorkshop.Game.Networking
 
         /// <summary>
         /// Reads all local active modsettings.json on the Host and broadcasts them to clients.
+        /// When onlyUnsynced is true, skips connections that already received the authoritative settings during Lobby parity.
         /// </summary>
-        public void BroadcastHostModSettings(NetworkConnection targetConn = null)
+        public void BroadcastHostModSettings(NetworkConnection targetConn = null, bool onlyUnsynced = false)
         {
             if (!NetworkServer.active || ModManager.Instance == null || ModManager.Instance.Mods == null)
                 return;
+
+            List<NetworkConnectionToClient> recipientConns = null;
+            if (targetConn == null && onlyUnsynced)
+            {
+                recipientConns = new List<NetworkConnectionToClient>();
+                foreach (var kvp in NetworkServer.connections)
+                {
+                    NetworkConnectionToClient conn = kvp.Value;
+                    if (conn == null || conn.connectionId == 0)
+                        continue;
+                    if (!syncedSettingsConnections.Contains(conn.connectionId))
+                        recipientConns.Add(conn);
+                }
+                if (recipientConns.Count == 0)
+                    return;
+            }
 
             List<ModConfigPayload> configs = new List<ModConfigPayload>();
 
@@ -581,31 +778,89 @@ namespace DaggerfallWorkshop.Game.Networking
                 return;
 
             string payloadJson = SaveLoadManager.Serialize(typeof(List<ModConfigPayload>), configs, false);
-            MsgModSettingsSync syncMsg = new MsgModSettingsSync { configsJson = payloadJson };
+            byte[] compressed = CompressUtf8(payloadJson);
+            List<byte[]> chunks = SplitIntoChunks(compressed);
+            int tid = nextTransferId++;
+
+            for (int i = 0; i < chunks.Count; i++)
+            {
+                MsgModSettingsSync syncMsg = new MsgModSettingsSync
+                {
+                    configsJson = string.Empty,
+                    transferId = tid,
+                    chunkIndex = i,
+                    totalChunks = chunks.Count,
+                    compressedChunk = chunks[i]
+                };
+
+                if (targetConn != null)
+                {
+                    targetConn.Send(syncMsg);
+                }
+                else if (recipientConns != null)
+                {
+                    for (int r = 0; r < recipientConns.Count; r++)
+                        recipientConns[r].Send(syncMsg);
+                }
+                else
+                {
+                    NetworkServer.SendToAll(syncMsg);
+                }
+            }
 
             if (targetConn != null)
             {
-                targetConn.Send(syncMsg);
+                syncedSettingsConnections.Add(targetConn.connectionId);
+            }
+            else if (recipientConns != null)
+            {
+                for (int r = 0; r < recipientConns.Count; r++)
+                    syncedSettingsConnections.Add(recipientConns[r].connectionId);
             }
             else
             {
-                NetworkServer.SendToAll(syncMsg);
+                foreach (var kvp in NetworkServer.connections)
+                {
+                    if (kvp.Value != null && kvp.Value.connectionId != 0)
+                        syncedSettingsConnections.Add(kvp.Value.connectionId);
+                }
             }
 
-            Debug.Log($"[DFU ModSync] Broadcasted {configs.Count} authoritative mod configs to client(s).");
+            Debug.Log($"[DFU ModSync] Broadcasted {configs.Count} authoritative mod configs ({payloadJson.Length} chars -> {compressed.Length} bytes gzip, {chunks.Count} chunk(s)) to client(s).");
         }
 
         private void OnClientReceiveModSettingsSync(MsgModSettingsSync msg)
         {
             if (NetworkServer.active)
                 return;
-            if (string.IsNullOrEmpty(msg.configsJson) || ModManager.Instance == null)
+            if (ModManager.Instance == null)
+                return;
+
+            string configsJson = msg.configsJson;
+            if (msg.totalChunks > 0 && msg.compressedChunk != null)
+            {
+                try
+                {
+                    bool complete = TryReassembleChunk(ref clientPendingSettingsTransfer, msg.transferId, msg.chunkIndex, msg.totalChunks, msg.compressedChunk, out string decoded);
+                    if (!complete)
+                        return;
+                    configsJson = decoded;
+                }
+                catch (Exception ex)
+                {
+                    clientPendingSettingsTransfer = null;
+                    Debug.LogWarning($"[DFU ModSync] Failed to decompress mod configs: {ex.Message}");
+                    return;
+                }
+            }
+
+            if (string.IsNullOrEmpty(configsJson))
                 return;
 
             List<ModConfigPayload> configs = null;
             try
             {
-                configs = SaveLoadManager.Deserialize(typeof(List<ModConfigPayload>), msg.configsJson) as List<ModConfigPayload>;
+                configs = SaveLoadManager.Deserialize(typeof(List<ModConfigPayload>), configsJson) as List<ModConfigPayload>;
             }
             catch (Exception ex)
             {
@@ -660,7 +915,7 @@ namespace DaggerfallWorkshop.Game.Networking
             }
 
             Debug.Log($"[DFU ModSync] Applied {appliedCount} authoritative mod configs from Host.");
-            DaggerfallUI.AddHUDText($"<color=#55FF55>[MOD CATCHER] Sincronizadas {appliedCount} reglas de mods autoritativas del Host.</color>");
+            DaggerfallUI.AddHUDText($"[MOD CATCHER] Sincronizadas {appliedCount} reglas de mods autoritativas del Host.");
         }
 
         /// <summary>

@@ -51,8 +51,9 @@ namespace kcp2k
             int read = socket.ReceiveFrom_NonAlloc(buffer, 0, buffer.Length, SocketFlags.None, reusableClientEP);
             SocketAddress remoteAddress = reusableClientEP.temp;
 
-            // where-allocation nonalloc GetHashCode
-            connectionHash = remoteAddress.GetHashCode();
+            // where-allocation nonalloc GetHashCode (masked to positive >= 1 connection ID)
+            int rawHash = remoteAddress.GetHashCode() & 0x7FFFFFFF;
+            connectionHash = (rawHash == 0) ? 1 : rawHash;
             return read;
         }
 

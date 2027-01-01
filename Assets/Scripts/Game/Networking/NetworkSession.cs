@@ -57,16 +57,35 @@ namespace DaggerfallWorkshop.Game.Networking
         }
 
         /// <summary>
-        /// Returns the local network connection ID (0 for host/server, >0 for connected clients).
+        /// Returns the local network connection ID (0 for host/server or offline, non-zero assigned ID for connected clients).
+        /// Supports arbitrary positive and negative non-sentinel transport connection IDs.
         /// </summary>
         public static int LocalConnectionId
         {
             get
             {
-                if (DFUNetworkManager.Instance != null && DFUNetworkManager.Instance.localConnectionId > 0)
+                if (!IsActive || IsHost)
+                    return 0;
+                if (DFUNetworkManager.Instance != null &&
+                    DFUNetworkManager.Instance.localConnectionId != 0 &&
+                    DFUNetworkManager.Instance.localConnectionId != -1)
+                {
                     return DFUNetworkManager.Instance.localConnectionId;
-                return NetworkClient.connection != null ? NetworkClient.connection.connectionId : 0;
+                }
+                return 0;
             }
+        }
+
+        /// <summary>
+        /// Maps a connection ID to a deterministic bounded party slot ordinal (0 for Host, 1..7 for Clients).
+        /// Safely bounds arbitrary positive or negative 32-bit KCP endpoint hashes (including int.MinValue) for road/spawn offsets.
+        /// </summary>
+        public static int GetPartySlotIndex(int connectionId)
+        {
+            if (connectionId == 0)
+                return 0;
+            uint u = unchecked((uint)connectionId);
+            return (int)(u % 7u) + 1;
         }
 
         /// <summary>

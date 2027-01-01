@@ -278,11 +278,21 @@ namespace DaggerfallWorkshop.Game
                 return;
             }
 
-            // Do nothing if weapons sheathed
+            bool isBearWildshape = Networking.DMModAbilitiesController.IsLocalPlayerInBearForm();
+
+            // Do nothing if weapons sheathed (auto-unsheathe on SwingWeapon click in Bear form so claws always respond)
             if (Sheathed)
             {
-                ShowWeapons(false);
-                return;
+                if (isBearWildshape && !isAttacking && InputManager.Instance.ActionStarted(InputManager.Actions.SwingWeapon))
+                {
+                    Sheathed = false;
+                    ShowWeapons(true);
+                }
+                else
+                {
+                    ShowWeapons(false);
+                    return;
+                }
             }
             else
                 ShowWeapons(true);
@@ -308,7 +318,12 @@ namespace DaggerfallWorkshop.Game
             // Handle beginning a new attack
             if (!isAttacking)
             {
-                if (DaggerfallUnity.Settings.WeaponSwingMode == 0 || bowEquipped)
+                if (isBearWildshape && InputManager.Instance.ActionStarted(InputManager.Actions.SwingWeapon))
+                {
+                    // Bear form responds immediately to click or hold/drag with directional claw swipes
+                    isClickAttack = true;
+                }
+                else if (DaggerfallUnity.Settings.WeaponSwingMode == 0 || bowEquipped)
                 {
                     // Reset tracking if user not holding down 'SwingWeapon' button and no attack in progress
                     if (!InputManager.Instance.HasAction(InputManager.Actions.SwingWeapon))
@@ -881,6 +896,18 @@ namespace DaggerfallWorkshop.Game
         {
             if (!ScreenWeapon)
                 return;
+
+            // Druid Bear wildshape uses classic furry beast claws (WEAPON11.CIF) with bear attack audio
+            if (Networking.DMModAbilitiesController.IsLocalPlayerInBearForm())
+            {
+                ScreenWeapon.WeaponType = WeaponTypes.Werecreature;
+                ScreenWeapon.MetalType = MetalTypes.None;
+                ScreenWeapon.DrawWeaponSound = SoundClips.None;
+                ScreenWeapon.SwingWeaponSound = SoundClips.EnemyBearAttack;
+                ScreenWeapon.SpecificWeapon = null;
+                ScreenWeapon.Reach = defaultWeaponReach;
+                return;
+            }
 
             RacialOverrideEffect racialOverride = GameManager.Instance.PlayerEffectManager.GetRacialOverrideEffect();
             if (racialOverride != null && racialOverride.SetFPSWeapon(ScreenWeapon))

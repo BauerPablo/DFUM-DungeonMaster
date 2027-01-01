@@ -108,6 +108,9 @@ namespace DaggerfallWorkshop.Game.Questing
 
         public override void Update(Task caller)
         {
+            if (!DaggerfallWorkshop.Game.Networking.NetworkSession.ShouldHandleSpawns)
+                return;
+
             ulong gameSeconds = DaggerfallUnity.Instance.WorldTime.DaggerfallDateTime.ToSeconds();
 
             // Init spawn timer on first update
@@ -165,6 +168,9 @@ namespace DaggerfallWorkshop.Game.Questing
 
         void CreatePendingFoeSpawn(Foe foe)
         {
+            if (!DaggerfallWorkshop.Game.Networking.NetworkSession.ShouldHandleSpawns)
+                return;
+
             // Get foe GameObjects
             pendingFoeGameObjects = GameObjectHelper.CreateFoeGameObjects(Vector3.zero, foe.FoeType, foe.SpawnCount, MobileReactions.Hostile, foe);
             if (pendingFoeGameObjects == null || pendingFoeGameObjects.Length != foe.SpawnCount)

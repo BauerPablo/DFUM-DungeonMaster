@@ -242,7 +242,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             if (Networking.DFUNetworkManager.Instance != null)
                 Networking.DFUNetworkManager.Instance.isCreatingCharacterForLobby = false;
 
-            uiManager.PushWindow(UIWindowFactory.GetInstance(UIWindowType.StartNewGameWizard, uiManager));
+            uiManager.PushWindow(new DaggerfallDarkFantasyCharCreatorWindow(uiManager, isForMultiplayerLobby: false));
         }
 
         void ExitGame()

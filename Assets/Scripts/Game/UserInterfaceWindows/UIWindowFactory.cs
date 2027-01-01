@@ -96,7 +96,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             { UIWindowType.SpellBook, typeof(DaggerfallSpellBookWindow) },
             { UIWindowType.SpellIconPicker, typeof(SpellIconPickerWindow) },
             { UIWindowType.SpellMaker, typeof(DaggerfallSpellMakerWindow) },
-            { UIWindowType.StartNewGameWizard, typeof(StartNewGameWizard) },
+            { UIWindowType.StartNewGameWizard, typeof(DaggerfallDarkFantasyCharCreatorWindow) },
             { UIWindowType.Start, typeof(DaggerfallStartWindow) },
             { UIWindowType.Talk, typeof(DaggerfallTalkWindow) },
             { UIWindowType.Tavern, typeof(DaggerfallTavernWindow) },

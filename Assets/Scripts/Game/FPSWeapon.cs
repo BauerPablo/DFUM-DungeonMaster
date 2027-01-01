@@ -173,9 +173,15 @@ namespace DaggerfallWorkshop.Game
 
             if (Event.current.type.Equals(EventType.Repaint) && ShowWeapon)
             {
-                // Draw weapon texture behind other HUD elements
+                // Draw weapon texture behind other HUD elements.
+                // When shifted into Druid Bear form in 1st person, override Borrowed Skins' Color.clear
+                // with a Grizzly Bear brown fur tint so the animated bear claws are clearly visible.
+                Color drawTint = Tint;
+                if (Networking.DMModAbilitiesController.IsLocalPlayerInBearFirstPerson())
+                    drawTint = new Color(0.68f, 0.44f, 0.28f, 1f);
+
                 Texture2D tex = curCustomTexture ? curCustomTexture : weaponAtlas.AtlasTexture;
-                DaggerfallUI.DrawTextureWithTexCoords(weaponPosition, tex, curAnimRect, true, Tint);
+                DaggerfallUI.DrawTextureWithTexCoords(weaponPosition, tex, curAnimRect, true, drawTint);
             }
         }
 

@@ -190,7 +190,8 @@ namespace kcp2k
             //
             // => using only newClientEP.Port wouldn't work, because
             //    different connections can have the same port.
-            connectionHash = newClientEP.GetHashCode();
+            int rawHash = newClientEP.GetHashCode() & 0x7FFFFFFF;
+            connectionHash = (rawHash == 0) ? 1 : rawHash;
             return read;
         }
 

@@ -657,7 +657,7 @@ namespace DaggerfallWorkshop.Game.Entity
                     NetworkClient.Send(new MsgPlayerCrime
                     {
                         crimeType = (int)crimeCommitted,
-                        playerPosition = crimeScenePos,
+                        playerPosition = DFUNetworkManager.ToWirePosition(crimeScenePos, inside || dungeon),
                         civilianPoolIndex = civilianPoolIndex,
                         mapID = mapID,
                         isInside = inside,
@@ -679,6 +679,9 @@ namespace DaggerfallWorkshop.Game.Entity
 
         public void SpawnCityGuardsAtPosition(Vector3 spawnTargetPos, bool immediateSpawn, bool targetIsInside = false, bool targetIsInsideDungeon = false, int targetBuildingKey = 0)
         {
+            if (!NetworkSession.ShouldHandleSpawns)
+                return;
+
             if (DaggerfallWorkshop.Game.Networking.DFUNetworkManager.Instance != null && DaggerfallWorkshop.Game.Networking.DFUNetworkManager.Instance.isDmInvisible)
                 return;
 
@@ -877,9 +880,41 @@ namespace DaggerfallWorkshop.Game.Entity
             }
         }
 
+        private float lastClientDirectGuardCrimeTime = -10f;
+
         public GameObject SpawnCityGuard(Vector3 position, Vector3 direction)
         {
+            if (NetworkSession.IsClient && !NetworkSession.IsHost)
+            {
+                if (Time.realtimeSinceStartup - lastClientDirectGuardCrimeTime > 1.5f && NetworkClient.isConnected && NetworkClient.connection != null)
+                {
+                    lastClientDirectGuardCrimeTime = Time.realtimeSinceStartup;
+                    var enterExit = GameManager.HasInstance ? GameManager.Instance.PlayerEnterExit : null;
+                    bool inside = enterExit != null && enterExit.IsPlayerInside;
+                    bool dungeon = enterExit != null && enterExit.IsPlayerInsideDungeon;
+                    int bKey = (enterExit != null && enterExit.IsPlayerInsideBuilding) ? enterExit.BuildingDiscoveryData.buildingKey : 0;
+                    int mapID = (GameManager.HasInstance && GameManager.Instance.PlayerGPS != null && GameManager.Instance.PlayerGPS.CurrentMapID > 0)
+                        ? GameManager.Instance.PlayerGPS.CurrentMapID
+                        : 0;
+                    Crimes reportedCrime = (crimeCommitted == Crimes.None) ? Crimes.Trespassing : crimeCommitted;
+                    NetworkClient.Send(new MsgPlayerCrime
+                    {
+                        crimeType = (int)reportedCrime,
+                        playerPosition = DFUNetworkManager.ToWirePosition(position, inside || dungeon),
+                        civilianPoolIndex = -1,
+                        mapID = mapID,
+                        isInside = inside,
+                        isInsideDungeon = dungeon,
+                        buildingKey = bKey
+                    });
+                }
+                return null;
+            }
+
             GameObject[] cityWatch = GameObjectHelper.CreateFoeGameObjects(position, MobileTypes.Knight_CityWatch, 1);
+            if (cityWatch == null || cityWatch.Length == 0 || cityWatch[0] == null)
+                return null;
+
             cityWatch[0].transform.forward = direction;
             EnemyMotor enemyMotor = cityWatch[0].GetComponent<EnemyMotor>();
 
@@ -890,7 +925,7 @@ namespace DaggerfallWorkshop.Game.Entity
             if (NetworkSession.IsActive)
             {
                 int crimeConnId = DaggerfallWorkshop.Game.Networking.DFUNetworkManager.LastCrimeConnId;
-                if (crimeConnId > 0 && DaggerfallWorkshop.Game.Networking.DFUNetworkManager.Instance != null)
+                if (crimeConnId != 0 && crimeConnId != -1 && DaggerfallWorkshop.Game.Networking.DFUNetworkManager.Instance != null)
                 {
                     if (DaggerfallWorkshop.Game.Networking.DFUNetworkManager.Instance.remotePlayerPuppets.TryGetValue(crimeConnId, out DaggerfallWorkshop.Game.Networking.NativePlayerPuppet puppet) && puppet != null)
                     {

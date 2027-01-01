@@ -12,15 +12,51 @@ namespace DaggerfallWorkshop.Game.Network
         // Singleton instance for easy access across DFU
         public static DFUNetworkManager Instance { get; private set; }
 
+        /// <summary>
+        /// Resolves the NAL DFUNetworkManager instance, auto-attaching to the active Mirror
+        /// DaggerfallWorkshop.Game.Networking.DFUNetworkManager GameObject when present.
+        /// </summary>
+        public static DFUNetworkManager EnsureInstance()
+        {
+            if (Instance != null)
+                return Instance;
+
+            DFUNetworkManager existing = FindObjectOfType<DFUNetworkManager>();
+            if (existing != null)
+            {
+                Instance = existing;
+                return Instance;
+            }
+
+            if (DaggerfallWorkshop.Game.Networking.DFUNetworkManager.Instance != null)
+            {
+                GameObject hostGo = DaggerfallWorkshop.Game.Networking.DFUNetworkManager.Instance.gameObject;
+                DFUNetworkManager attached = hostGo.GetComponent<DFUNetworkManager>();
+                if (attached == null)
+                    attached = hostGo.AddComponent<DFUNetworkManager>();
+                Instance = attached;
+                return Instance;
+            }
+
+            return null;
+        }
+
         private void Awake()
         {
             if (Instance != null && Instance != this)
             {
-                Destroy(gameObject);
+                Destroy(this);
                 return;
             }
             Instance = this;
-            DontDestroyOnLoad(gameObject);
+            if (transform.parent == null)
+                DontDestroyOnLoad(gameObject);
+        }
+
+        private void OnDestroy()
+        {
+            if (Instance == this)
+                Instance = null;
         }
 
         // Registry to track synchronized objects

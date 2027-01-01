@@ -623,11 +623,11 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             };
 
             // Left Column: Party Roster & Mod Compatibility Status
-            AddFormLabel("PARTY ROSTER & MOD SYNC:", new Vector2(8, 16));
+            AddFormLabel("PARTY ROSTER & MOD SYNC:", new Vector2(8, 15));
 
             Panel rosterBox = new Panel();
-            rosterBox.Position = new Vector2(8, 25);
-            rosterBox.Size = new Vector2(166, 86);
+            rosterBox.Position = new Vector2(8, 24);
+            rosterBox.Size = new Vector2(166, 68);
             rosterBox.Outline.Enabled = true;
             rosterBox.Outline.Color = DarkFantasyPixelArtTheme.BronzeOuter;
             rosterBox.BackgroundColor = new Color32(10, 9, 12, 235);
@@ -637,12 +637,14 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                 ? netMgr.currentLobbyRoster.players
                 : new List<LobbyPlayerDTO>();
 
-            float rowY = 4f;
+            CampaignStartConfigDTO campaignCfg = netMgr.lobbyCampaignConfig ?? new CampaignStartConfigDTO();
+
+            float rowY = 3f;
             if (players.Count == 0)
             {
                 string waitText = Mirror.NetworkClient.isConnected || NetworkSession.IsHost
-                    ? "Sincronizando sala..."
-                    : "Conectando al anfitrión...";
+                    ? "Syncing lobby roster..."
+                    : "Connecting to host...";
                 TextLabel waitLbl = DaggerfallUI.AddTextLabel(DaggerfallUI.DefaultFont, new Vector2(6, rowY), waitText, rosterBox);
                 waitLbl.TextColor = DarkFantasyPixelArtTheme.TextMuted;
             }
@@ -661,17 +663,113 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                     TextLabel line1 = DaggerfallUI.AddTextLabel(DaggerfallUI.DefaultFont, new Vector2(4, rowY),
                         $"{roleTag} {charSummary}", rosterBox);
                     line1.TextColor = p.isReady ? DarkFantasyPixelArtTheme.TextReadyGreen : DarkFantasyPixelArtTheme.TextIvory;
-                    line1.TextScale = 0.85f;
+                    line1.TextScale = 0.80f;
                     rowY += 7f;
 
-                    string modTag = p.modsCompatible ? $"Mods: OK  |  Estado: {readyTag}" : $"Mods: MISMATCH ({p.modMismatchSummary})";
+                    CampaignSpawnAssignmentDTO sp = netMgr.ResolveSpawnAssignmentForConnection(campaignCfg, p.connectionId);
+                    string spawnSuffix;
+                    if (p.selectionMode == 2 && (sp == null || sp.useSaveLocation))
+                        spawnSuffix = " | Spawn: Savegame";
+                    else if (sp != null && !string.IsNullOrEmpty(sp.locationName))
+                        spawnSuffix = $" | Spawn: {sp.locationName}";
+                    else
+                        spawnSuffix = " | Spawn: Default";
+
+                    string modTag = p.modsCompatible
+                        ? $"{readyTag}{spawnSuffix}"
+                        : $"Mods: MISMATCH ({p.modMismatchSummary})";
                     TextLabel line2 = DaggerfallUI.AddTextLabel(DaggerfallUI.DefaultFont, new Vector2(8, rowY), modTag, rosterBox);
                     line2.TextColor = p.modsCompatible
                         ? (p.isReady ? DarkFantasyPixelArtTheme.TextGold : DarkFantasyPixelArtTheme.TextMuted)
                         : DarkFantasyPixelArtTheme.TextErrorRed;
-                    line2.TextScale = 0.80f;
-                    rowY += 10f;
+                    line2.TextScale = 0.74f;
+                    rowY += 9f;
                 }
+            }
+
+            // Campaign Mode & Starting Locations Bar (below Roster on Left Column)
+            bool hasAnyMap = false;
+            bool hasAnySave = false;
+            foreach (var p in players)
+            {
+                CampaignSpawnAssignmentDTO resolved = netMgr.ResolveSpawnAssignmentForConnection(campaignCfg, p.connectionId);
+                if (p.selectionMode == 2 && (resolved == null || resolved.useSaveLocation))
+                    hasAnySave = true;
+                else
+                    hasAnyMap = true;
+            }
+            if (players.Count == 0)
+            {
+                bool cfgIsSave = campaignCfg.campaignMode == 2 || (campaignCfg.sameLocationForAll && campaignCfg.sharedSpawn != null && campaignCfg.sharedSpawn.useSaveLocation);
+                hasAnySave = cfgIsSave;
+                hasAnyMap = !cfgIsSave;
+            }
+            bool isMixedSpawn = hasAnyMap && hasAnySave;
+            bool isAllSaveSpawn = hasAnySave && !hasAnyMap;
+
+            if (NetworkSession.IsHost)
+            {
+                Button campModeBtn = DaggerfallUI.AddButton(new Vector2(8, 95), new Vector2(88, 16), contentPanel);
+                campModeBtn.BackgroundTexture = isMixedSpawn ? emeraldBtnTex : (isAllSaveSpawn ? ironBtnTex : goldBtnTex);
+                TextLabel cmLbl = DaggerfallUI.AddDefaultShadowedTextLabel(new Vector2(0, 4), campModeBtn);
+                cmLbl.Text = isMixedSpawn ? "SPAWN: MIXED" : (isAllSaveSpawn ? "ALL: SAVES" : "ALL: MAP");
+                cmLbl.TextColor = isAllSaveSpawn ? DarkFantasyPixelArtTheme.TextIvory : DarkFantasyPixelArtTheme.GoldBright;
+                cmLbl.TextScale = 0.74f;
+                cmLbl.HorizontalAlignment = HorizontalAlignment.Center;
+                campModeBtn.OnMouseClick += (s, e) =>
+                {
+                    if (netMgr.lobbyCampaignConfig == null)
+                        netMgr.lobbyCampaignConfig = new CampaignStartConfigDTO();
+
+                    bool switchToSaveAll = !isAllSaveSpawn;
+                    netMgr.lobbyCampaignConfig.campaignMode = switchToSaveAll ? 2 : 1;
+                    netMgr.lobbyCampaignConfig.sameLocationForAll = true;
+                    if (netMgr.lobbyCampaignConfig.sharedSpawn != null)
+                        netMgr.lobbyCampaignConfig.sharedSpawn.useSaveLocation = switchToSaveAll;
+                    if (netMgr.lobbyCampaignConfig.perPlayerSpawns != null)
+                    {
+                        foreach (var spItem in netMgr.lobbyCampaignConfig.perPlayerSpawns)
+                        {
+                            if (spItem != null)
+                                spItem.useSaveLocation = switchToSaveAll;
+                        }
+                    }
+                    netMgr.SetHostCampaignConfig(netMgr.lobbyCampaignConfig);
+                    SwitchTab(2);
+                };
+
+                Button spawnMapBtn = DaggerfallUI.AddButton(new Vector2(98, 95), new Vector2(76, 16), contentPanel);
+                spawnMapBtn.BackgroundTexture = emeraldBtnTex;
+                TextLabel smLbl = DaggerfallUI.AddDefaultShadowedTextLabel(new Vector2(0, 4), spawnMapBtn);
+                smLbl.Text = "SPAWN MAP >";
+                smLbl.TextColor = DarkFantasyPixelArtTheme.GoldBright;
+                smLbl.TextScale = 0.74f;
+                smLbl.HorizontalAlignment = HorizontalAlignment.Center;
+                spawnMapBtn.OnMouseClick += (s, e) =>
+                {
+                    OpenCampaignSpawnPicker();
+                };
+            }
+            else
+            {
+                Panel campInfoPanel = new Panel();
+                campInfoPanel.Position = new Vector2(8, 95);
+                campInfoPanel.Size = new Vector2(166, 16);
+                campInfoPanel.BackgroundColor = new Color32(18, 16, 22, 235);
+                campInfoPanel.Outline.Enabled = true;
+                campInfoPanel.Outline.Color = DarkFantasyPixelArtTheme.BronzeOuter;
+                contentPanel.Components.Add(campInfoPanel);
+
+                string campText = isMixedSpawn
+                    ? "SPAWN: Mixed (Map & Savegames)"
+                    : (isAllSaveSpawn
+                        ? "SPAWN: Each Player's Savegame"
+                        : (campaignCfg.sameLocationForAll && campaignCfg.sharedSpawn != null
+                            ? $"SPAWN: {campaignCfg.sharedSpawn.locationName} (Ext.)"
+                            : "SPAWN: DM Custom Map Towns"));
+                TextLabel ciLbl = DaggerfallUI.AddTextLabel(DaggerfallUI.DefaultFont, new Vector2(4, 4), campText, campInfoPanel);
+                ciLbl.TextColor = isAllSaveSpawn ? DarkFantasyPixelArtTheme.TextMuted : DarkFantasyPixelArtTheme.TextGold;
+                ciLbl.TextScale = 0.72f;
             }
 
             // Right Column: Parchment Character Card (Ventanas.png inspired)
@@ -795,7 +893,7 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                 launchBtn.BackgroundTexture = allReady ? emeraldBtnTex : ironBtnTex;
                 string launchCaption = !allReady
                     ? "WAITING FOR PARTY..."
-                    : (netMgr.localLobbySelectionMode == 1 ? "START NEW GAME (DM)" : "LOAD PARTY GAME (DM)");
+                    : (isMixedSpawn ? "LAUNCH SESSION" : (isAllSaveSpawn ? "CONTINUE CAMPAIGN" : "LAUNCH CAMPAIGN"));
 
                 TextLabel launchLbl = DaggerfallUI.AddDefaultShadowedTextLabel(new Vector2(0, 5), launchBtn);
                 launchLbl.Text = launchCaption;
@@ -820,6 +918,37 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
             }
         }
 
+        private void OpenCampaignSpawnPicker()
+        {
+            if (DFUNetworkManager.Instance == null || !NetworkSession.IsHost)
+                return;
+
+            var netMgr = DFUNetworkManager.Instance;
+            List<LobbyPlayerDTO> players = (netMgr.currentLobbyRoster != null && netMgr.currentLobbyRoster.players != null)
+                ? netMgr.currentLobbyRoster.players
+                : new List<LobbyPlayerDTO>();
+
+            DaggerfallCampaignSpawnPickerWindow picker = new DaggerfallCampaignSpawnPickerWindow(
+                uiManager,
+                this,
+                players,
+                netMgr.lobbyCampaignConfig,
+                (updatedConfig, launchImmediately) =>
+                {
+                    netMgr.SetHostCampaignConfig(updatedConfig);
+                    if (launchImmediately && netMgr.AreAllLobbyPlayersReady(out _))
+                    {
+                        netMgr.HostLaunchLobbySession();
+                    }
+                    else
+                    {
+                        needsLobbyUiRefresh = true;
+                    }
+                });
+
+            uiManager.PushWindow(picker);
+        }
+
         private void LaunchNewCharacterWizardForLobby()
         {
             if (DFUNetworkManager.Instance != null)
@@ -829,7 +958,15 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
                 DFUNetworkManager.Instance.SendLocalLobbyUpdate();
             }
 
-            uiManager.PushWindow(UIWindowFactory.GetInstance(UIWindowType.StartNewGameWizard, uiManager));
+            DaggerfallDarkFantasyCharCreatorWindow creator = new DaggerfallDarkFantasyCharCreatorWindow(
+                uiManager,
+                isForMultiplayerLobby: true,
+                onCharacterConfirmedCallback: doc =>
+                {
+                    needsLobbyUiRefresh = true;
+                });
+
+            uiManager.PushWindow(creator);
         }
 
         /// <summary>

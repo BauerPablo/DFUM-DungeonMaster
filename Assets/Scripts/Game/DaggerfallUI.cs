@@ -550,7 +550,7 @@ namespace DaggerfallWorkshop.Game
                     InitGame(deathVideo);
                     break;
                 case DaggerfallUIMessages.dfuiStartNewGameWizard:
-                    uiManager.PushWindow(new StartNewGameWizard(uiManager));
+                    uiManager.PushWindow(new DaggerfallDarkFantasyCharCreatorWindow(uiManager, isForMultiplayerLobby: false));
                     break;
                 case DaggerfallUIMessages.dfuiOpenPauseOptionsDialog:
                     uiManager.PushWindow(dfPauseOptionsWindow);

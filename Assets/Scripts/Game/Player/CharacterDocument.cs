@@ -11,10 +11,31 @@
 
 using DaggerfallConnect;
 using DaggerfallWorkshop.Game.Entity;
+using DaggerfallWorkshop.Game.Items;
+using System;
 using System.Collections.Generic;
 
 namespace DaggerfallWorkshop.Game.Player
 {
+    /// <summary>
+    /// Describes an item purchased during the Starting Equipment step of character creation.
+    /// </summary>
+    [Serializable]
+    public class StartingGearEntry
+    {
+        public string id;
+        public string displayName;
+        public ItemGroups itemGroup;
+        public int templateIndex;
+        public int materialValue;
+        public int quantity = 1;
+        public int unitCost;
+        public bool autoEquip;
+        public bool isClothing;
+        public int femaleTemplateIndex = -1;
+        public bool isHealingPotion;
+    }
+
     /// <summary>
     /// A document filled in by character creation or import definining character starting state.
     /// </summary>
@@ -62,6 +83,11 @@ namespace DaggerfallWorkshop.Game.Player
         public List<string> backStory;
         public bool isCustom = false;
         public Races classicTransformedRace = Races.None;
+
+        // Custom starting equipment & remaining gold budget chosen in Dark Fantasy Character Creator
+        public bool useCustomStartingGear = false;
+        public int startingGold = 100;
+        public List<StartingGearEntry> startingGearItems = new List<StartingGearEntry>();
 
         public CharacterDocument()
         {

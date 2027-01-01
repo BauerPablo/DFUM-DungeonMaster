@@ -311,6 +311,10 @@ namespace DaggerfallWorkshop.Utility
             return go;
         }
 
+        // Network sync guards set while applying remote loot/VFX packets to prevent echo loops
+        internal static bool SuppressNextLootSpawnSync = false;
+        internal static bool SuppressNextVfxSync = false;
+
         public static GameObject CreateDaggerfallBillboardGameObject(int archive, int record, Transform parent)
         {
             string flatName = GetGoFlatName(archive, record);
@@ -329,6 +333,13 @@ namespace DaggerfallWorkshop.Utility
                     Collider col = go.AddComponent<BoxCollider>();
                     col.isTrigger = true;
                 }
+            }
+
+            // Replicate one-shot spell/corpse explosion impact billboards (e.g. Necromancer Corpse Explosion) across Host & Clients
+            if (!SuppressNextVfxSync && parent == null && archive == 375 && (record == 1 || record == 2) &&
+                NetworkSession.IsActive && DFUNetworkManager.Instance != null)
+            {
+                DFUNetworkManager.Instance.ScheduleLocalImpactVfxSync(go, archive, record, (int)SoundClips.SpellImpactFire);
             }
 
             return go;
@@ -794,6 +805,12 @@ namespace DaggerfallWorkshop.Utility
             if (!GameManager.Instance.IsPlayerInside)
             {
                 GameManager.Instance.StreamingWorld.TrackLooseObject(loot.gameObject, true);
+            }
+
+            // Replicate newly created dropped loot piles (including Corpse Explosion / Reanimate ConvertCorpseToLootPile)
+            if (!SuppressNextLootSpawnSync && NetworkSession.IsActive && DFUNetworkManager.Instance != null)
+            {
+                DFUNetworkManager.Instance.ScheduleLocalLootSpawnSync(loot);
             }
 
             return loot;
@@ -1274,6 +1291,9 @@ namespace DaggerfallWorkshop.Utility
             if (mobileUnit.Enemy.Behaviour != MobileBehaviour.Flying)
                 AlignControllerToGround(go.GetComponent<CharacterController>());
 
+            // Notify multiplayer authority so mod-spawned enemies (Warm Ashes, Lives of Raiders, DEE) replicate to clients
+            GameManager.Instance?.RaiseOnEnemySpawnEvent(go);
+
             return go;
         }
 
@@ -1287,9 +1307,16 @@ namespace DaggerfallWorkshop.Utility
         /// <returns>GameObject[] array of 1-N foes. Array can be null or empty if create fails.</returns>
         public static GameObject[] CreateFoeGameObjects(Vector3 position, MobileTypes foeType, int spawnCount = 1, MobileReactions reaction = MobileReactions.Hostile, Foe foeResource = null, bool alliedToPlayer = false)
         {
-            // Network authority check: pure clients must never spawn enemies autonomously
+            // Network authority check: pure clients must never spawn enemies autonomously,
+            // EXCEPT allied summons (e.g. Necromancer Reanimate / Sanguine Rose) which are forwarded to Host!
             if (!NetworkSession.ShouldHandleSpawns)
+            {
+                if (alliedToPlayer && NetworkSession.IsActive && DFUNetworkManager.Instance != null)
+                {
+                    DFUNetworkManager.Instance.RequestAllySpawnFromServer(foeType, position, reaction);
+                }
                 return new GameObject[0];
+            }
 
             List<GameObject> gameObjects = new List<GameObject>();
 
@@ -1556,7 +1583,35 @@ namespace DaggerfallWorkshop.Utility
                 case "barbarian": return MobileTypes.Barbarian;
                 case "knight": return MobileTypes.Knight;
                 case "thief": return MobileTypes.Thief;
-                default: return MobileTypes.Warrior;
+                case "guerrero": return MobileTypes.Warrior;
+                case "mago": case "wizard": return MobileTypes.Mage;
+                case "hechicero": return MobileTypes.Sorcerer;
+                case "sanador": case "curandero": return MobileTypes.Healer;
+                case "bardo": return MobileTypes.Bard;
+                case "ladrón": case "ladron": return MobileTypes.Thief;
+                case "pícaro": case "picaro": return MobileTypes.Rogue;
+                case "asesino": return MobileTypes.Assassin;
+                case "arquero": return MobileTypes.Archer;
+                case "explorador": case "montaraz": return MobileTypes.Ranger;
+                case "monje": return MobileTypes.Monk;
+                case "bárbaro": case "barbaro": return MobileTypes.Barbarian;
+                case "caballero": case "paladin": case "paladín": return MobileTypes.Knight;
+                default:
+                    string k = careerName.Trim().ToLowerInvariant();
+                    if (k.Contains("battlemage")) return MobileTypes.Battlemage;
+                    if (k.Contains("spellsword")) return MobileTypes.Spellsword;
+                    if (k.Contains("nightblade")) return MobileTypes.Nightblade;
+                    if (k.Contains("sorcer") || k.Contains("hechic")) return MobileTypes.Sorcerer;
+                    if (k.Contains("mage") || k.Contains("mago") || k.Contains("wizard") || k.Contains("necrom") || k.Contains("warlock")) return MobileTypes.Mage;
+                    if (k.Contains("heal") || k.Contains("cleric") || k.Contains("priest") || k.Contains("sanad")) return MobileTypes.Healer;
+                    if (k.Contains("arch") || k.Contains("arqu") || k.Contains("hunt") || k.Contains("cazad")) return MobileTypes.Archer;
+                    if (k.Contains("rang") || k.Contains("explor")) return MobileTypes.Ranger;
+                    if (k.Contains("assas") || k.Contains("asesin")) return MobileTypes.Assassin;
+                    if (k.Contains("thief") || k.Contains("ladr") || k.Contains("rogue") || k.Contains("picar") || k.Contains("bard")) return MobileTypes.Thief;
+                    if (k.Contains("monk") || k.Contains("monj")) return MobileTypes.Monk;
+                    if (k.Contains("barbar")) return MobileTypes.Barbarian;
+                    if (k.Contains("knight") || k.Contains("caball") || k.Contains("palad")) return MobileTypes.Knight;
+                    return MobileTypes.Warrior;
             }
         }
 

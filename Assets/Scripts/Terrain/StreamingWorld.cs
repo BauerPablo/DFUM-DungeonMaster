@@ -151,6 +151,11 @@ namespace DaggerfallWorkshop
         public Vector3 WorldCompensation { get { return worldCompensation; } }
 
         /// <summary>
+        /// Initial map pixel origin of the streaming world used for floating origin coordinate normalization.
+        /// </summary>
+        public DFPosition MapOrigin { get { return mapOrigin; } }
+
+        /// <summary>
         /// This value is the amount of scene player movement equivalent to 1 native world map unit.
         /// </summary>
         public static float SceneMapRatio { get { return 1f / MeshReader.GlobalScale; } }
@@ -1607,7 +1612,7 @@ namespace DaggerfallWorkshop
                     Vector3 spawnPos = startMarkers[closestMarker].transform.position;
                     if (DaggerfallWorkshop.Game.Networking.NetworkSession.IsActive && !DaggerfallWorkshop.Game.Networking.NetworkSession.IsHost)
                     {
-                        int peerIndex = DaggerfallWorkshop.Game.Networking.NetworkSession.LocalConnectionId;
+                        int peerIndex = DaggerfallWorkshop.Game.Networking.NetworkSession.GetPartySlotIndex(DaggerfallWorkshop.Game.Networking.NetworkSession.LocalConnectionId);
                         if (peerIndex <= 0) peerIndex = 1;
                         // In town gates, lateral offsets easily clip into stone wall colliders and cause void falls.
                         // Instead, offset peers safely backwards along the open approach road.
@@ -1623,7 +1628,7 @@ namespace DaggerfallWorkshop
             Vector3 outsidePos = newPlayerPosition;
             if (DaggerfallWorkshop.Game.Networking.NetworkSession.IsActive && !DaggerfallWorkshop.Game.Networking.NetworkSession.IsHost)
             {
-                int peerIndex = DaggerfallWorkshop.Game.Networking.NetworkSession.LocalConnectionId;
+                int peerIndex = DaggerfallWorkshop.Game.Networking.NetworkSession.GetPartySlotIndex(DaggerfallWorkshop.Game.Networking.NetworkSession.LocalConnectionId);
                 if (peerIndex <= 0) peerIndex = 1;
                 Vector3 roadBackward = (side == 0) ? Vector3.forward : (side == 1) ? Vector3.back : (side == 2) ? Vector3.right : Vector3.left;
                 outsidePos += roadBackward * (1.5f * peerIndex);

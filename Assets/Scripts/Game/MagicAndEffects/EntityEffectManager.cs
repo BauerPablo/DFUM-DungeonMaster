@@ -401,7 +401,10 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects
             {
                 DaggerfallMissile missile = InstantiateSpellMissile(readySpell.Settings.ElementType);
                 if (missile)
+                {
+                    missile.SuppressNetworkBroadcast = true;
                     missile.Payload = readySpell;
+                }
             }
 
             // Deduct spellpoint cost from entity if not free (magic item, innate ability)
@@ -2125,7 +2128,10 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects
             {
                 DaggerfallMissile missile = InstantiateSpellMissile(readySpell.Settings.ElementType);
                 if (missile)
+                {
+                    missile.SuppressNetworkBroadcast = true;
                     missile.Payload = readySpell;
+                }
             }
 
             // Clear ready spell and reset casting - do not store last spell if casting from item
@@ -2168,7 +2174,10 @@ namespace DaggerfallWorkshop.Game.MagicAndEffects
             {
                 DaggerfallMissile missile = InstantiateSpellMissile(readySpell.Settings.ElementType);
                 if (missile)
+                {
+                    missile.SuppressNetworkBroadcast = true;
                     missile.Payload = readySpell;
+                }
             }
 
             // Clear ready spell and reset casting - do not update last spell if casting from item

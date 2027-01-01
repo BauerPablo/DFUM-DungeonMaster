@@ -164,6 +164,24 @@ namespace DaggerfallWorkshop.Game.Entity
             // Remove health amount
             Entity.DecreaseHealth(amount);
 
+            // Forward mod/AoE spell damage (e.g. Necromancer Corpse Explosion) from Clients to authoritative Host
+            if (amount > 0 &&
+                !Networking.NetworkSession.IsHost &&
+                Networking.NetworkSession.IsActive &&
+                EntityType != EntityTypes.Player &&
+                sourceEntityBehaviour != null &&
+                GameManager.Instance != null &&
+                sourceEntityBehaviour == GameManager.Instance.PlayerEntityBehaviour &&
+                Networking.DFUNetworkManager.Instance != null)
+            {
+                Networking.NativeNetworkEntity netEnt = GetComponent<Networking.NativeNetworkEntity>();
+                if (netEnt != null && netEnt.EntityId != 0)
+                {
+                    Vector3 hitPos = bloodPosition != Vector3.zero ? bloodPosition : transform.position;
+                    Networking.DFUNetworkManager.Instance.SendRangedSpellHitToServer(netEnt.EntityId, hitPos, Vector3.up, amount);
+                }
+            }
+
             // Post-attack logic on source
             HandleAttackFromSource(sourceEntityBehaviour);
 

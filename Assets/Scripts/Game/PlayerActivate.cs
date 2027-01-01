@@ -453,6 +453,12 @@ namespace DaggerfallWorkshop.Game
                     if (playerActivable != null && hit.distance <= 4.0f)
                         playerActivable.Activate(hit);
 
+                    // Check for remote synced Airship ropes (climb up onto deck or descend to ground up to 50u away, matching Airships mod)
+                    var remoteAirshipRope = hit.transform.GetComponent<Networking.DMModAbilitiesController.RemoteAirshipRopeInteractable>()
+                        ?? hit.transform.GetComponentInParent<Networking.DMModAbilitiesController.RemoteAirshipRopeInteractable>();
+                    if (remoteAirshipRope != null && hit.distance <= 50.0f)
+                        remoteAirshipRope.ActivateRope(hit);
+
                     // Debug for identifying interior furniture model ids.
                     Debug.Log(string.Format("hit='{0}' static={1}", hit.transform, GameObjectHelper.IsStaticGeometry(hit.transform.gameObject)));
                     #endregion

@@ -149,8 +149,11 @@ namespace DaggerfallWorkshop.Game.Networking
 
         private void Update()
         {
-            // Don't allow opening chat if playing game is false or another modal UI window is open
+            // Don't allow opening chat if playing game is false, a party vote prompt is active, or another modal UI window is open
+            bool isVotePromptActive = (DaggerfallUI.UIManager?.TopWindow is DaggerfallPartyVoteWindow) ||
+                                      (DFUNetworkManager.Instance != null && DFUNetworkManager.Instance.HasActiveUnvotedPartyPrompt());
             bool canUseChat = GameManager.Instance != null && GameManager.Instance.IsPlayingGame() &&
+                              !isVotePromptActive &&
                               (DaggerfallUI.UIManager == null || DaggerfallUI.UIManager.TopWindow == null || DaggerfallUI.UIManager.TopWindow is DaggerfallHUD);
 
             if (!IsChatOpen)
@@ -309,6 +312,11 @@ namespace DaggerfallWorkshop.Game.Networking
                         // Player sending secret note to DM: /dm [Mensaje]
                         payload = rawText.Length > parts[0].Length ? rawText.Substring(parts[0].Length).Trim() : "";
                     }
+                }
+                else if (cmd == "/sit" || cmd == "/sentarse")
+                {
+                    DFUNetworkManager.Instance?.ToggleLocalPlayerSit();
+                    return;
                 }
                 else if (cmd == "/roll")
                 {
@@ -504,11 +512,11 @@ namespace DaggerfallWorkshop.Game.Networking
                     // 1. Send to DM (conn 0)
                     if (NetworkServer.connections.TryGetValue(0, out var dmConn) && dmConn != null)
                         dmConn.Send(msg);
-                    // 2. Send to target player if target > 0
-                    if (msg.targetConnectionId > 0 && NetworkServer.connections.TryGetValue(msg.targetConnectionId, out var tConn) && tConn != null)
+                    // 2. Send to target player if target is a valid non-host client
+                    if (msg.targetConnectionId != 0 && msg.targetConnectionId != -1 && NetworkServer.connections.TryGetValue(msg.targetConnectionId, out var tConn) && tConn != null)
                         tConn.Send(msg);
-                    // 3. Send back to sender if sender > 0 and sender != target
-                    if (msg.senderConnectionId > 0 && msg.senderConnectionId != msg.targetConnectionId && NetworkServer.connections.TryGetValue(msg.senderConnectionId, out var sConn) && sConn != null)
+                    // 3. Send back to sender if sender is a valid non-host client and sender != target
+                    if (msg.senderConnectionId != 0 && msg.senderConnectionId != -1 && msg.senderConnectionId != msg.targetConnectionId && NetworkServer.connections.TryGetValue(msg.senderConnectionId, out var sConn) && sConn != null)
                         sConn.Send(msg);
                     break;
             }

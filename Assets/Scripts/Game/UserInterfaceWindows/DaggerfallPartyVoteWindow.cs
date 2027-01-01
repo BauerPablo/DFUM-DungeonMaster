@@ -122,12 +122,24 @@ namespace DaggerfallWorkshop.Game.UserInterfaceWindows
         {
             base.Update();
 
+            if (DaggerfallWorkshop.Game.Networking.DMChatController.Instance != null &&
+                DaggerfallWorkshop.Game.Networking.DMChatController.Instance.IsChatOpen)
+            {
+                return;
+            }
+
             if (buttonPanel != null && buttonPanel.Enabled)
             {
                 if (yesButton != null && yesButton.Enabled && Input.GetKeyDown(KeyCode.Y))
+                {
+                    DaggerfallWorkshop.Game.Networking.DFUNetworkManager.Instance?.NotifyPartyVoteHotkeyConsumed();
                     SubmitVote(true);
+                }
                 else if (noButton != null && noButton.Enabled && (Input.GetKeyDown(KeyCode.N) || Input.GetKeyDown(KeyCode.Escape)))
+                {
+                    DaggerfallWorkshop.Game.Networking.DFUNetworkManager.Instance?.NotifyPartyVoteHotkeyConsumed();
                     SubmitVote(false);
+                }
             }
         }
 

@@ -230,7 +230,9 @@ namespace DaggerfallWorkshop.Game
                 if (entityBehaviour.Entity.Team == MobileTeams.PlayerAlly)
                 {
                     int id = (entityBehaviour.Entity as EnemyEntity).MobileEnemy.ID;
-                    entityBehaviour.Entity.Team = EnemyBasics.Enemies.First(x => x.ID == id).Team;
+                    entityBehaviour.Entity.Team = GameObjectHelper.EnemyDict.TryGetValue(id, out MobileEnemy mobileDef)
+                        ? mobileDef.Team
+                        : MobileTeams.PlayerEnemy;
                 }
             }
         }

@@ -79,6 +79,10 @@ namespace DaggerfallWorkshop.Game.Networking
         public float yaw;
         public bool isMoving;
         public bool isCrouching;
+        public bool isSitting;
+        public byte mountState; // 0=Foot, 1=Horse/FreeRein, 2=Cart, 3=Ship/ComeSailAway, 4=DragonRider, 5=Airship
+        public byte wildshapeForm; // 0=Human, 1=Bear, 2=Spider, 3=Rat, 4=Bat, 5=Slaughterfish
+        public byte lightSourceType; // 0=None, 1=Torch, 2=Lantern, 3=Candle
         public bool isAttacking;
         public int weaponType;
         public bool isInside;
@@ -204,6 +208,7 @@ namespace DaggerfallWorkshop.Game.Networking
         public int containerType;
         public int containerImage;
         public Vector3 position;
+        public bool isInside;
         public int textureArchive;
         public int textureRecord;
         public string entityName;
@@ -212,11 +217,40 @@ namespace DaggerfallWorkshop.Game.Networking
     }
 
     /// <summary>
-    /// Broadcast from Server to Clients when a loot container is despawned/destroyed.
+    /// Broadcast bidirectionally between Server and Clients when a loot container or corpse
+    /// is despawned/consumed (e.g. Corpse Explosion, Reanimate, Deathknell, emptied bag, DM despawn).
     /// </summary>
     public struct MsgDespawnLoot : NetworkMessage
     {
         public ulong loadID;
+        public Vector3 position;
+        public bool isInside;
+        public bool isCorpse;
+    }
+
+    /// <summary>
+    /// Broadcasts one-shot world impact/explosion VFX & audio (e.g. Necromancer Corpse Explosion)
+    /// across Host and Clients.
+    /// </summary>
+    public struct MsgWorldImpactVfx : NetworkMessage
+    {
+        public Vector3 position;
+        public bool isInside;
+        public int archive;
+        public int record;
+        public int soundClip;
+    }
+
+    /// <summary>
+    /// Sent by a Client when a mod/spell attempts to summon an allied creature (e.g. Necromancy Reanimate,
+    /// Sanguine Rose) so the authoritative Host spawns and syncs the ally for the entire party.
+    /// </summary>
+    public struct MsgClientRequestAllySpawn : NetworkMessage
+    {
+        public int foeType;
+        public Vector3 position;
+        public int reaction;
+        public bool isInside;
     }
 
     /// <summary>
@@ -745,6 +779,7 @@ namespace DaggerfallWorkshop.Game.Networking
         public TargetTypes targetType;
         public Vector3 origin;
         public Vector3 direction;
+        public float movementSpeed;
     }
 
     /// <summary>
@@ -832,6 +867,7 @@ namespace DaggerfallWorkshop.Game.Networking
         public bool isWeapon;
         public int itemType;
         public int materialType;
+        public string serializedItemJson; // Optional full ItemData_v1 JSON for arbitrary vanilla/mod items
     }
 
     /// <summary>
@@ -915,6 +951,35 @@ namespace DaggerfallWorkshop.Game.Networking
     }
 
     /// <summary>
+    /// Represents a single player's assigned exterior starting settlement for a New Campaign.
+    /// </summary>
+    [Serializable]
+    public class CampaignSpawnAssignmentDTO
+    {
+        public int connectionId;
+        public bool useSaveLocation; // When true (for loaded characters), resume their own savegame location instead of warping to a map town
+        public int regionIndex;
+        public string regionName;
+        public int mapIndex;
+        public string locationName;
+        public int mapPixelX;
+        public int mapPixelY;
+    }
+
+    /// <summary>
+    /// Campaign startup configuration controlled by the Host/DM in the pre-game Lobby.
+    /// campaignMode: 1 = New Campaign (DM assigns exterior starting towns), 2 = Continue Existing Campaign (each loads last save).
+    /// </summary>
+    [Serializable]
+    public class CampaignStartConfigDTO
+    {
+        public int campaignMode = 1; // 1 = New Campaign, 2 = Continue Existing Campaign
+        public bool sameLocationForAll = true;
+        public CampaignSpawnAssignmentDTO sharedSpawn;
+        public List<CampaignSpawnAssignmentDTO> perPlayerSpawns = new List<CampaignSpawnAssignmentDTO>();
+    }
+
+    /// <summary>
     /// Serializable container for broadcasting the full lobby roster and host mod list.
     /// </summary>
     [Serializable]
@@ -923,6 +988,7 @@ namespace DaggerfallWorkshop.Game.Networking
         public int sessionMode; // 0 = Undecided/Mixed, 1 = New Game, 2 = Load Game
         public string[] hostRequiredMods;
         public List<LobbyPlayerDTO> players = new List<LobbyPlayerDTO>();
+        public CampaignStartConfigDTO campaignConfig = new CampaignStartConfigDTO();
     }
 
     /// <summary>
@@ -957,6 +1023,44 @@ namespace DaggerfallWorkshop.Game.Networking
     {
         public int sessionMode; // 1 = Start New Character, 2 = Load Saved Character
         public int hostSaveKey;
+        public int campaignMode; // 1 = New Campaign (apply DM exterior spawn), 2 = Continue Existing Campaign (keep saved positions)
+        public string campaignConfigJson; // Serialized CampaignStartConfigDTO
+    }
+
+    /// <summary>
+    /// Synchronizes player-placed runtime world props from Tier 3 mods (e.g., Piece of Chalk dungeon marks
+    /// and Decorator home/ship furniture) across all peers in the same cell/dungeon/building.
+    /// </summary>
+    public struct MsgWorldPropSync : NetworkMessage
+    {
+        public Guid propGuid;
+        public int senderConnId;
+        public byte propKind;        // 1 = Chalk Mark, 2 = Decorator 3D Model, 3 = Decorator Billboard
+        public uint modelId;         // DFU 3D model ID (when propKind == 2)
+        public int archive;          // DFU billboard texture archive (when propKind == 1 or 3)
+        public int record;           // DFU billboard texture record
+        public string propLabel;     // Human-readable name / chalk glyph identifier
+        public Vector3 position;     // Floating-origin-normalized wire position
+        public Quaternion rotation;
+        public Vector3 scale;
+        public bool isInside;
+        public bool isInsideDungeon;
+        public int buildingKey;
+        public int mapPixelX;
+        public int mapPixelY;
+        public bool hasLight;
+        public Color lightColor;
+        public float lightRange;
+        public float lightIntensity;
+    }
+
+    /// <summary>
+    /// Removes a previously synchronized Tier 3 world prop (chalk mark erased or furniture removed).
+    /// </summary>
+    public struct MsgWorldPropRemove : NetworkMessage
+    {
+        public Guid propGuid;
+        public int senderConnId;
     }
 
     #endregion
@@ -991,10 +1095,15 @@ namespace DaggerfallWorkshop.Game.Networking
 
     /// <summary>
     /// Sent by client to server reporting its complete mod manifest with SHA-256 hashes.
+    /// Uses GZip + chunked byte[] transfer to bypass Mirror's 32 KB NetworkWriter.WriteString limit.
     /// </summary>
     public struct MsgModManifestReport : NetworkMessage
     {
-        public string manifestBundleJson;
+        public string manifestBundleJson; // Legacy small payload (empty when compressedChunk is used)
+        public int transferId;
+        public int chunkIndex;
+        public int totalChunks;
+        public byte[] compressedChunk;
     }
 
     /// <summary>
@@ -1023,10 +1132,15 @@ namespace DaggerfallWorkshop.Game.Networking
 
     /// <summary>
     /// Authoritative mod settings broadcast sent from Host to Client upon connection or world entry.
+    /// Uses GZip + chunked byte[] transfer to bypass Mirror's 32 KB NetworkWriter.WriteString limit.
     /// </summary>
     public struct MsgModSettingsSync : NetworkMessage
     {
-        public string configsJson; // JSON array of ModConfigPayload
+        public string configsJson; // Legacy small payload (empty when compressedChunk is used)
+        public int transferId;
+        public int chunkIndex;
+        public int totalChunks;
+        public byte[] compressedChunk;
     }
 
     #endregion
@@ -1170,6 +1284,181 @@ namespace DaggerfallWorkshop.Game.Networking
         public int newSentenceDays;
         public int newStepIndex; // 0, 1, 2, or 3 (complete)
         public string feedback;
+    }
+
+    #endregion
+
+    #region DM Mod Abilities & Climates & Calories Sync
+
+    /// <summary>
+    /// Action identifiers dispatched by the DM to execute Tier 3 mod abilities,
+    /// mounts, vehicles, or class transformations on a target player.
+    /// </summary>
+    public enum DmModActionType : byte
+    {
+        GrantAndMountHorse = 1,       // intParam1: 0=Horse, 1=Cart
+        SpawnDragon = 2,              // intParam1: 0=Deploy nearby, 1=Deploy & Mount immediately, 2=Despawn, 3=Give Egg + Gems
+        LearnNecromancyAll = 3,       // intParam1: 0=All spells, 1=Give Astrid book, 2=Spawn test corpse
+        LearnWeathermancerAll = 4,    // Grants all 6 Weathermancer spells including Tornado
+        GrantDruidKit = 5,            // Grants Borrowed Skins book + all 7 Druid spells
+        DruidWildshape = 6,           // intParam1: 0=Revert, 1=Bear, 2=Spider, 3=Rat, 4=Bat, 5=Fish
+        VampirismAction = 7,          // intParam1: 0=Turn Vampire, 1=Cure Vampire, 2=Open Clan Picker, 3=Sate Blood & Humanity, 4=Give Astrid Vampire Book & Spells
+        SpawnAirship = 8,             // intParam1: 1=Small, 2=Medium, 3=Large; intParam2: 1=Summon/Board now, 0=Toggle summon
+        SpawnWaterBoat = 9,           // intParam1: 0=Place Come Sail Away boat at aim/water, 1=Give Boat Deed, 2=Assign Vanilla Small Ship, 3=Assign Vanilla Large Ship; intParam2: variant
+        AdjustCharacterLevel = 10,    // intParam1: value/delta; intParam2: 0=AddLevels, 1=SetExactLevel, 2=BoostMagicSkills, 3=BoostAllSkills
+        DespawnAirship = 11,          // Destroys active player airship locally and removes remote replica
+        DespawnBoats = 12,            // Removes locally owned Come Sail Away boats and syncs removal
+        LearnArcaneMageKit = 13       // Grants core arcane spellbook & high-utility mage spells
+    }
+
+    /// <summary>
+    /// Sent from Host/DM to a target Client to trigger a DM-authorized mod ability or mount spawn.
+    /// </summary>
+    public struct MsgDmModAction : NetworkMessage
+    {
+        public byte actionType;
+        public int intParam1;
+        public int intParam2;
+        public string stringParam;
+    }
+
+    /// <summary>
+    /// Action identifiers for authoritative DM control over Climates & Calories survival state.
+    /// </summary>
+    public enum DmSurvivalActionType : byte
+    {
+        SyncGlobalOverrides = 0,      // Applies persistent tempOffset, freezeNeeds, clothDmg toggle
+        RestoreAllNeeds = 1,          // Full food, water, sleep, dry, sober
+        SetHunger = 2,                // intParam1: 0=Full, 1=Hungry, 2=Starving
+        SetThirst = 3,                // intParam1: target thirst value (0=Hydrated, 120=Parched, 250=Dehydrated)
+        SetSleep = 4,                 // intParam1: 0=Rested, 1=Sleepy, 2=Exhausted
+        SetWetness = 5,               // intParam1: 0=Dry, 100=Soaked
+        SetDrunk = 6,                 // intParam1: 0=Sober, 40=Tipsy, 90=Drunk
+        GrantSurvivalSupply = 7       // intParam1: 0=Full Kit, 1=Rations x5, 2=Waterskin (refill/give), 3=Camp Equip, 4=Skillet, 5=Deploy Tent Here
+    }
+
+    /// <summary>
+    /// Broadcast or targeted from Host/DM to Clients to control Climates & Calories survival parameters.
+    /// </summary>
+    public struct MsgDmSurvivalControl : NetworkMessage
+    {
+        public byte actionType;
+        public int intParam1;
+        public bool freezeConsumption;
+        public int temperatureOffset;
+        public bool hasTemperatureOffset;
+        public bool clothDamageEnabled;
+        public bool applyClothDamageFlag;
+    }
+
+    /// <summary>
+    /// Periodic survival telemetry sent by Clients to the Host/DM for the Climates & Calories dashboard.
+    /// </summary>
+    public struct MsgSurvivalTelemetry : NetworkMessage
+    {
+        public int connectionId;
+        public string playerName;
+        public bool modLoaded;
+        public int natTemp;
+        public int totalTemp;
+        public int tempOffset;
+        public int hungerMinutes;
+        public bool isHungry;
+        public bool isStarving;
+        public int thirst;
+        public int sleepyCounter;
+        public bool isExhausted;
+        public int wetCount;
+        public int drunk;
+    }
+
+    /// <summary>
+    /// Synchronizes a player's deployed (parked or following) Dragon Rider companion across Host and Clients.
+    /// </summary>
+    public struct MsgWorldDragonSync : NetworkMessage
+    {
+        public int ownerConnectionId;
+        public string ownerName;
+        public bool isActive;
+        public Vector3 position;
+        public float yaw;
+        public float scale;
+        public bool isFollowing;
+        public int mapPixelX;
+        public int mapPixelY;
+        public bool isInside;
+    }
+
+    /// <summary>
+    /// Synchronizes a Come Sail Away placed or sailing boat across Host and Clients.
+    /// </summary>
+    public struct MsgWorldBoatSync : NetworkMessage
+    {
+        public ulong boatUid;
+        public int ownerConnectionId;
+        public int hull;
+        public int variant;
+        public Vector3 position;
+        public Vector3 direction;
+        public int mapPixelX;
+        public int mapPixelY;
+        public bool isInside;
+        public bool isSailing;
+    }
+
+    /// <summary>
+    /// Notifies peers when a synchronized Come Sail Away boat is packed or destroyed.
+    /// </summary>
+    public struct MsgWorldBoatRemove : NetworkMessage
+    {
+        public ulong boatUid;
+        public int ownerConnectionId;
+    }
+
+    /// <summary>
+    /// Synchronizes an Airships mod floating airship across Host and Clients.
+    /// </summary>
+    public struct MsgWorldAirshipSync : NetworkMessage
+    {
+        public int ownerConnectionId;
+        public int shipType; // 1=Small, 2=Medium, 3=Large
+        public bool isActive;
+        public bool ropesDeployed;
+        public Vector3 position;
+        public Quaternion rotation;
+        public bool isInside;
+    }
+
+    /// <summary>
+    /// Notifies peers when an Airships mod floating airship is despawned.
+    /// </summary>
+    public struct MsgWorldAirshipRemove : NetworkMessage
+    {
+        public int ownerConnectionId;
+    }
+
+    /// <summary>
+    /// Synchronizes a thrown burning torch or lantern across Host and Clients.
+    /// </summary>
+    public struct MsgWorldThrownLightSync : NetworkMessage
+    {
+        public Guid guid;
+        public byte lightKind; // 1=Torch, 2=Lantern, 3=Candle
+        public int condition;
+        public Vector3 position;
+        public Vector3 velocity;
+        public bool settled;
+        public bool isInside;
+        public bool isInsideDungeon;
+        public int buildingKey;
+    }
+
+    /// <summary>
+    /// Removes a previously thrown burning torch or lantern (picked up or burned out).
+    /// </summary>
+    public struct MsgWorldThrownLightRemove : NetworkMessage
+    {
+        public Guid guid;
     }
 
     #endregion
