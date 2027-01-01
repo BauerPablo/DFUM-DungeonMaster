@@ -2,13 +2,13 @@
 
 **DFUM: Dungeon Master** is a free, open-source, non-commercial community project.
 
-To provide a turnkey multiplayer experience with 1:1 mod parity out of the box (verified by the built-in Phase 18 SHA-256 Mod Catcher), the compiled Windows release archive bundles **44 community mods** across **Tier 1** (visuals, UI, audio, quality of life) and **Tier 2** (deterministic world, cities, villages, terrain, and architecture).
+To provide a turnkey multiplayer experience with 1:1 mod parity out of the box (verified by the built-in Phase 18 SHA-256 Mod Catcher), the compiled Windows release archive bundles **73 community mods** across **Tier 1** (visuals, UI, audio, camera, quality of life), **Tier 2** (deterministic world, cities, villages, terrain, and architecture), and **Tier 3** (survival, economy, encounters, mounts/vehicles, magic, stealth, and synced runtime props).
 
 All rights, creative credit, and ownership of each `.dfmod` package belong strictly to their respective original authors. None of these mods are sold or monetized in any way. If you are a mod author and would like your credit updated or your mod removed from the bundled release archive, please open an issue on this repository and it will be addressed promptly.
 
 ---
 
-## Tier 1 — Visuals, UI, Audio & Quality of Life (18 Mods)
+## Tier 1 — Visuals, UI, Audio & Quality of Life (19 Mods)
 
 | Mod Title | Version | Author(s) | Filename |
 | :--- | :--- | :--- | :--- |
@@ -22,6 +22,7 @@ All rights, creative credit, and ownership of each `.dfmod` package belong stric
 | **DraftySecretDoors** | v1.1 | Kaedius | `draftysecretdoors.dfmod` |
 | **Dramatic Deaths** | v1.1.5 | RedRoryOTheGlen | `dramatic deaths.dfmod` |
 | **Dynamic Skies** | v2.3.4 | BadLuckBurt and carademono | `dynamic skies.dfmod` |
+| **Eye of the Beholder** | v2.1 | Community (Nexus Mods) | `eye of the beholder.dfmod` |
 | **Falling Down** | v1.0.0 | carademono | `falling down.dfmod` |
 | **Paperdoll Overhaul** | v1.0 | WilhelmBlack and Marius Munier | `paperdoll overhaul.dfmod` |
 | **Readied Spellcasting Hands** | v1.3 | jefetienne | `readied spellcasting hands.dfmod` |
@@ -63,6 +64,58 @@ All rights, creative credit, and ownership of each `.dfmod` package belong stric
 | **World of Daggerfall** | v0.4.0 | World of Daggerfall Team (`@kaboissonneault`, `@carademono`) | `world of daggerfall.dfmod` |
 | **World of Daggerfall - Biomes** | v0.4.0 | carademono and Kab the Bird Ranger | `world of daggerfall - biomes.dfmod` |
 | **World of Daggerfall - Terrain** | v1.5.0 | monobelisk, Freak2121, carademono, & Ninelan | `world of daggerfall - terrain.dfmod` |
+
+---
+
+## Tier 3 — Survival, Economy, Encounters, Mounts, Magic & Interactive Props (28 Mods Integrated)
+
+### Wave 3A — Survival, Economy & Roleplay (5 Mods)
+
+| Mod Title | Version | Author(s) | Filename |
+| :--- | :--- | :--- | :--- |
+| **Climates & Calories** | v1.7.1 | Ralzar | `climates & calories.dfmod` |
+| **Roleplay & Realism - Items** | v1.3 | Hazelnut | `roleplayrealism-items.dfmod` |
+| **Unleveled Loot** | v1.1.2 | Hazelnut / Community | `unleveled loot.dfmod` |
+| **Guaranteed Ingredient Lootdrops** | v1.1 | Community | `guaranteed ingredient lootdrops.dfmod` |
+| **Bards and Balladeers** | v1.3 | Harbinger451 | `bards and balladeers.dfmod` |
+
+### Wave 3B — Host-Authoritative Encounters & Bestiary Expansion (3 Mods)
+
+| Mod Title | Version | Author(s) | Filename |
+| :--- | :--- | :--- | :--- |
+| **Daggerfall Enemy Expansion** | v1.3.4 | Ralzar & Community | `daggerfall enemy expansion.dfmod` |
+| **Warm Ashes - Wilderness Encounters** | v1.6 | Ralzar | `warm ashes - wilderness.dfmod` |
+| **Lives of Raiders - Banditry Events** | v2.1 | Community | `lives of raiders - banditry events.dfmod` |
+
+### Wave 3C — Network-Synced Runtime Props & Dungeon Marks (2 Mods)
+
+| Mod Title | Version | Author(s) | Filename |
+| :--- | :--- | :--- | :--- |
+| **Decorator** | v0.2.2 | Kaedius | `decorator.dfmod` |
+| **Piece of Chalk** | v1.0.2 | Community | `piece of chalk.dfmod` |
+
+### Wave 3D — Mounts, Vehicles, Combat, Magic, Stealth & Immersion (18 Mods)
+
+| Mod Title | Version | Author(s) | Filename |
+| :--- | :--- | :--- | :--- |
+| **Airships** | v0.2.14 | Community (Nexus Mods) | `Airships.dfmod` (`+ Airships.txt`) |
+| **Arrow Variety** | v1.0.0 | Community (Nexus Mods) | `arrow variety.dfmod` |
+| **Astrid's Guide to Necromancy** | v1.0.2 | Community (Nexus Mods) | `astrid's guide to necromancy.dfmod` |
+| **Astrid's Guide to Vampirism** | v1.0.12 | Community (Nexus Mods) | `astrid's guide to vampirism.dfmod` |
+| **Borrowed Skins** | v1.0 | Community (Nexus Mods) | `borrowedskins.dfmod` |
+| **Come Sail Away** | v2.1.3 | Community (Nexus Mods) | `come sail away.dfmod` |
+| **Dragon Rider** | v1.1 | Community (Nexus Mods) | `dragon rider.dfmod` |
+| **Free Rein** | v1.4 | Community (Nexus Mods) | `free rein.dfmod` |
+| **Killer Instincts** | v1.3 | Community (Nexus Mods) | `killer instincts.dfmod` |
+| **Language Skills Overhaul** | v2.1.3 | Community (Nexus Mods) | `language skills overhaul.dfmod` |
+| **Monster-University** | v1.0.0 | Community (Nexus Mods) | `monster-university.dfmod` |
+| **Paints and Dyes** | v1.0.3 | Community (Nexus Mods) | `paints and dyes.dfmod` |
+| **Sit And Loiter** | v1.2 | Community (Nexus Mods) | `sit and loiter.dfmod` |
+| **Skulduggery - A Thief Overhaul** | v1.1.1 | Community (Nexus Mods) | `skulduggery - a thief overhaul.dfmod` |
+| **Skulduggery Fixer** | v1.0 | Community (Nexus Mods) | `skulduggery fixer.dfmod` |
+| **Tome of Battle** | v2.2 | Community (Nexus Mods) | `tome of battle.dfmod` |
+| **Useful Console Commands** | v1.00 | Community (Nexus Mods) | `usefulconsolecommands.dfmod` |
+| **Weathermancer** | v1.1 | Community (Nexus Mods) | `weathermancer.dfmod` |
 
 ---
 

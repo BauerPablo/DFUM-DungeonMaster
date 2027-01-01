@@ -14,9 +14,9 @@ This testing guide covers the **Quest Creator / Debug Menu**, multiplayer **Opt-
 
 - **Vote Timeout:** Configured to `60s` (previously 15s).
 - **Dialogue Text:** Only overhead 3D bubbles appear; top HUD yellow notices removed.
-- **FreeCam:** Full 6-DOF flying with WASD, mouse look (yaw/pitch), and 3rd-person character puppet rendering. Activated via **`Ctrl + F8`** or `dm_freecam`. Down key is **`C`** (Ctrl removed to prevent menu conflicts). Mouse wheel dynamically scales speed with HUD text.
+- **FreeCam:** Full 6-DOF flying with WASD, mouse look (yaw/pitch), and 3rd-person character puppet rendering. Activated via **`Ctrl + Shift + F8`** or `dm_freecam` (**`B`** toggles Cenital Top-Down Tactical View while in FreeCam). Down key is **`C`** (Ctrl removed to prevent menu conflicts). Mouse wheel dynamically scales speed with HUD text.
 - **Elevation Raycast & Ground Safeguard:** Raycast down from high altitude (1500m) smoothly snaps player to terrain + 1m, motor movement cancelled and fall damage suppressed (`ClearFallingDamage()`).
-- **DM God Mode (Invincible):** Toggle in DM Tool (`Ctrl + F11`) or console `dm_god`.
+- **DM God Mode (Invincible):** Toggle in DM Tool (`Ctrl + Shift + F11`) or console `dm_god`.
 - **Interior Gather:** Cross-pixel map sync prevents dark void spawns when gathering party into buildings.
 - **DM Invisibility:** Replicated across network (hides puppet on remote clients), suppresses crime reporting, and pacifies AI targeting.
 - **Quest Foe Synchronization:** Quest enemies spawned via quest triggers (`place foe`) synchronize cell context (`isInside`, `buildingKey`, `dungeon`), link `QuestResourceBehaviour` on clients, and advance kill counts for all party members upon death.
@@ -25,10 +25,10 @@ This testing guide covers the **Quest Creator / Debug Menu**, multiplayer **Opt-
 
 ## Controls & Shortcuts Reference
 
-- **`Ctrl + F7`**: Toggle Quest Creator & Quest Inspector menu.
-- **`Ctrl + F11`**: Toggle DM Spawner & Teleport GUI (`dm_gui`). Includes God Mode & Invisibility toggles.
-- **`Ctrl + F10`**: Toggle Multiplayer Network & Travel Status.
-- **`Ctrl + F8`**: Toggle Eagle Eye / FreeCam flight mode.
+- **`Ctrl + Shift + F7`**: Toggle Quest Creator & Quest Inspector tab (Host / DM).
+- **`Ctrl + Shift + F11`**: Toggle TTRPG Master Suite / DM Spawner & Teleport GUI (`dm_gui`). Includes God Mode & Invisibility toggles.
+- **`Ctrl + Shift + F10`**: Toggle TTRPG Master Suite on Multiplayer Network & Session Status.
+- **`Ctrl + Shift + F8`**: Toggle DM Dual Mode / Eagle Eye FreeCam flight mode (**`B`** toggles Cenital Top-Down View while in FreeCam).
 - **Console (`~`) Commands:**
   - `quest_gui` or `net_quest menu`: Open Quest Creator.
   - `gather_party`: Host gathers all party members to host's current position/building.
@@ -44,7 +44,7 @@ This testing guide covers the **Quest Creator / Debug Menu**, multiplayer **Opt-
 ## Detailed Test Cases & Checklists
 
 ### [x] Case 1: Local Quest Start & Inspector Reset
-- [x] Open Quest Creator with **`Ctrl + F7`**.
+- [x] Open Quest Creator with **`Ctrl + Shift + F7`** (or `quest_gui`).
 - [x] Verify presets show friendly names (e.g. `Fighters: Giant Hunt (M0B00Y00)`).
 - [x] Verify Faction selector has friendly options (Commoner, Fighters Guild, Mages Guild, etc.).
 - [x] Select a quest and click **Start Locally**.
@@ -56,7 +56,7 @@ This testing guide covers the **Quest Creator / Debug Menu**, multiplayer **Opt-
 
 ### [x] Case 2: Host Offers Quest to Party (Both Accept)
 - [x] Connect Host and Client.
-- [x] On Host, open **`Ctrl + F7`** and click **Offer to Party (Vote)**.
+- [x] On Host, open **`Ctrl + Shift + F7`** and click **Offer to Party (Vote)**.
 - [x] Host is auto-approved (`[x] Host (Yes)`) without redundant self-prompts.
 - [x] Client receives Parchment popup window: `[ Quest Offer ]` with 60s countdown timer.
 - [x] Client votes **Yes**.
@@ -66,7 +66,7 @@ This testing guide covers the **Quest Creator / Debug Menu**, multiplayer **Opt-
 ---
 
 ### [x] Case 3: Client Proposes Quest to Party
-- [x] On Client, open **`Ctrl + F7`** and click **Offer to Party (Vote)**.
+- [x] On Client, open Quest Creator (`quest_gui` / `net_quest menu`; **`Ctrl + Shift + F7`** is DM-restricted) and click **Offer to Party (Vote)**.
 - [x] Client is auto-marked as `Yes`.
 - [x] Host receives Parchment vote prompt.
 - [x] Host votes **Yes**.
@@ -75,7 +75,7 @@ This testing guide covers the **Quest Creator / Debug Menu**, multiplayer **Opt-
 ---
 
 ### [x] Case 4: Opt-In Consensus: Host Declines / Client Accepts
-- [x] Host offers quest to party via **`Ctrl + F7`**.
+- [x] Host offers quest to party via **`Ctrl + Shift + F7`**.
 - [x] Host declines (or closes prompt), while Client clicks **Yes**.
 - [x] Client accepts and compiles the quest successfully.
 - [x] Client's journal (**`L`**) shows the quest active.
@@ -135,7 +135,7 @@ This testing guide covers the **Quest Creator / Debug Menu**, multiplayer **Opt-
 
 ### [x] Case 11: Quest Inspector `[View]` Details & Quick TP
 - [x] Geolocation Mode 1 (Cercanía) tested and working.
-- [x] In **`Ctrl + F7`**, under Section 4 (Active Running Quests), click **`[View]`** next to a quest.
+- [x] In **`Ctrl + Shift + F7`**, under Section 4 (Active Running Quests), click **`[View]`** next to a quest.
 - [x] Details expand: Quest Name, Title, UID, Faction, Objective site, Questor site.
 - [x] Shows target dungeon/town name and map coordinates `(X, Y)`.
 - [x] Click **`TP to Objective`**: Player teleports to objective site.
@@ -152,8 +152,8 @@ This testing guide covers the **Quest Creator / Debug Menu**, multiplayer **Opt-
 
 ### [x] Case 13: Complete Multiplayer Quest Loop (End-to-End)
 - **Goal:** Validate full lifecycle from acceptance to boss fight and reward turn-in.
-- [x] Offer quest to party (**`Ctrl + F7`** -> `Offer to Party`). Both accept.
-- [x] Warp party to objective dungeon (`dm_tp quest` or `Ctrl + F11`).
+- [x] Offer quest to party (**`Ctrl + Shift + F7`** -> `Offer to Party`). Both accept.
+- [x] Warp party to objective dungeon (`dm_tp quest` or `Ctrl + Shift + F11`).
 - [x] Enter dungeon/house together: Quest monster (e.g. Giant Scorpion) spawns for **both** Host and Client.
 - [x] Client proxy enemy correctly matches cell context and attaches `QuestResourceBehaviour`.
 - [x] Defeat the quest monster in co-op: Kill count increments on both Host and Client quests.
@@ -167,7 +167,7 @@ This testing guide covers the **Quest Creator / Debug Menu**, multiplayer **Opt-
 
 ### [x] Case 14: Eagle Eye / FreeCam Flight & 3rd-Person Puppet View (Fix Verification)
 - **Goal:** Verify full 6-DOF flight controls and character puppet visibility.
-- [x] Press **`Ctrl + F8`** (or execute **`dm_freecam`** in console).
+- [x] Press **`Ctrl + Shift + F8`** (or execute **`dm_freecam`** in console).
 - [x] **Camera Movement & Controls:**
   - [x] Camera decouples smoothly from current eye position without falling underground.
   - [x] First-person weapon model is hidden.
@@ -178,12 +178,12 @@ This testing guide covers the **Quest Creator / Debug Menu**, multiplayer **Opt-
 - [x] **Puppet Rendering:**
   - [x] You see your own character puppet standing at the original position with tag `[YourName] (You)`.
 - [x] **Deactivation:**
-  - [x] Press **`Ctrl + F8`** again: Camera snaps smoothly back to first-person inside player.
+  - [x] Press **`Ctrl + Shift + F8`** again: Camera snaps smoothly back to first-person inside player.
 
 ---
 
 ### [x] Case 15: DM Invisibility & AI Detection Bypass
-- [x] Type **`dm_invis`** in console or click **`DM Invisibility: [OFF]`** in **`Ctrl + F11`**.
+- [x] Type **`dm_invis`** in console or click **`DM Invisibility: [OFF]`** in **`Ctrl + Shift + F11`**.
 - [x] HUD displays: `[DM] Invisibility: ON (True Invisible)`.
 - [x] Network visibility: On remote client's screen, host puppet is completely hidden (`activeSelf = false`).
 - [x] AI & Crime bypass: Nearby monsters and town guards ignore player; no alerts or spawned watchmen.
@@ -193,11 +193,11 @@ This testing guide covers the **Quest Creator / Debug Menu**, multiplayer **Opt-
 ---
 
 ### [x] Case 16: DM Teleport Controls, Ground Elevation Raycast & God Mode
-- [x] Press **`Ctrl + F11`** to open DM Spawner & Teleport GUI.
+- [x] Press **`Ctrl + Shift + F11`** to open DM Spawner & Teleport GUI.
 - [x] **`TP Me (X, Y)`**: Teleports local player to entered coordinates. High-altitude raycast (1500m) smoothly aligns to terrain surface + 1m, and fall damage is zeroed.
 - [x] **`Warp Party (X, Y)`**: Teleports party together to coordinates with ground raycast.
 - [x] **`TP Quest: <Name>`**: Teleports to active quest objective site.
-- [x] **God Mode (Invincible)**: Click **`God Mode (Invincible): [OFF]`** button in **`Ctrl + F11`** or type **`dm_god`** in console to toggle invincibility on/off.
+- [x] **God Mode (Invincible)**: Click **`God Mode (Invincible): [OFF]`** button in **`Ctrl + Shift + F11`** or type **`dm_god`** in console to toggle invincibility on/off.
 - [x] Console commands: `dm_tp <mapX> <mapY>`, `dm_tp quest`, `dm_tp questor`, `dm_god`.
 
 ---
@@ -205,6 +205,6 @@ This testing guide covers the **Quest Creator / Debug Menu**, multiplayer **Opt-
 ### [x] Case 17: Gather Party into Building Interiors & Cross-Pixel Transitions
 - [x] Host enters an interior building (e.g., a Tavern or General Store in Daggerfall).
 - [x] Client stands outside in town or in a completely different map pixel/settlement.
-- [x] Host executes `gather_party` (via console or **`Ctrl + F11`** button).
+- [x] Host executes `gather_party` (via console or **`Ctrl + Shift + F11`** button).
 - [x] Client transitions across map pixels if needed.
 - [x] Client transitions into the building interior next to Host without void desync.

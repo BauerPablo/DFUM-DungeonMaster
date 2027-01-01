@@ -13,7 +13,7 @@ This testing guide covers all features introduced in **Phase 19 (v0.9.19)** of t
    - **First Aid (< 2.5m):** Approaching a fallen player and pressing **'F'** opens the interaction menu with `✦ REANIMAR / PRIMEROS AUXILIOS ✦`, restoring 15% HP.
    - **Healing Potion:** If the helper has a potion in inventory, `✦ ADMINISTRAR POCIÓN DE CURACIÓN ✦` appears, consuming 1 potion and restoring 30% HP.
    - **Healing Magic:** Casting any targeted restoration or healing spell on the fallen player authoritatively revives them with health equal to the spell's magnitude.
-   - **DM Divine Resurrect:** In the DM Suite (`Ctrl + F10` -> Tab 5: Party), the DM can select any party member and click `✦ Revivir / Resucitar Divino ✦` to instantly restore them to full health.
+   - **DM Divine Resurrect:** In the DM Suite (`Ctrl + Shift + F10` / `Ctrl + Shift + F11` -> Tab 5: Party & DM), the DM can select any party member and click `✦ Revivir / Resucitar Divino ✦` to instantly restore them to full health.
 4. **Bleedout Expiration & Seamless FreeCam Spectator Mode:**
    - If the 3-minute timer reaches 00:00 without resuscitation, `MsgPlayerPermaDeath` is dispatched.
    - A permanent DFU corpse marker is spawned at the player's death position.
@@ -35,7 +35,7 @@ This testing guide covers all features introduced in **Phase 19 (v0.9.19)** of t
 
 ### [x] Case 1: Interception of 0 HP Death & Bleedout Countdown (Anti-Desync Lifecycle)
 - [ ] **Host Setup:**
-  - Launch DFU Host, load or create a character, and start server via Multiplayer Window (`Ctrl+F10`).
+  - Launch DFU Host, load or create a character, and start server via `MULTIPLAYER LOBBY` (or in-game via `Ctrl + Shift + F10`).
 - [ ] **Client Setup:**
   - Launch DFU Client, connect to `127.0.0.1:7777`.
 - [ ] **Trigger Death on Client:**
@@ -46,11 +46,9 @@ This testing guide covers all features introduced in **Phase 19 (v0.9.19)** of t
   - [ ] Client's camera drops smoothly to floor level (~0.25m).
   - [ ] Screen displays a subtle pulsing crimson border (vignette).
   - [ ] Audible heartbeat pulse plays periodically through the audio source.
-  - [ ] An onscreen banner appears at the top:
-    `[INCONSCIENTE] Desangrándote: 03:00`
-    `Pide auxilio por el chat (/party o Enter). Un aliado puede reanimarte con Primeros Auxilios, Poción o Hechizo.`
+  - [ ] An onscreen bleedout countdown banner appears at the top (`[INCONSCIENTE] Desangrándote: 03:00`) prompting the fallen player to call for help via party chat (**`Y`** -> `/party`) and await First Aid, Potion, or Spell revival.
   - [ ] Client cannot walk or jump (`PlayerMotor.CancelMovement = true`), and the first-person weapon is lowered.
-  - [ ] Pressing `Enter` opens the chat bar; client can type `/party ¡Ayuda, caí en la mazmorra!` and send it to the party.
+  - [ ] Pressing **`Y`** opens the chat bar (`Esc` closes it); client can type `/party ¡Ayuda, caí en la mazmorra!` and press **`Enter`** to send it to the party.
 
 ---
 
@@ -114,10 +112,10 @@ This testing guide covers all features introduced in **Phase 19 (v0.9.19)** of t
 
 ---
 
-### [x] Case 5: DM Divine Resurrect (DM Suite Ctrl+F10)
+### [x] Case 5: DM Divine Resurrect (DM Suite `Ctrl+Shift+F10` / `Ctrl+Shift+F11`)
 - [ ] **Setup:**
   - Client 1 is downed.
-  - Host/DM opens the DM Suite via **Ctrl + F10** -> navigates to **Tab 5 (Party & DM)**.
+  - Host/DM opens the DM Suite via **`Ctrl + Shift + F10`** (or **`Ctrl + Shift + F11`**) -> navigates to **Tab 5 (Party & DM)**.
 - [ ] **Execution:**
   - Under party target selector, select Client 1.
   - Status indicator displays: `Estado: [INCONSCIENTE]`.

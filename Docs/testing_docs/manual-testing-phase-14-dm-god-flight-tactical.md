@@ -5,11 +5,11 @@ This testing guide covers all features introduced in **Phase 14 (v0.9.14)**:
 1. **Pillar 1: DM Dual Entity (Spectator Spirit vs Physical Admin Avatar):**
    - **Spectator Spirit Mode (Zeus / Espíritu):** Intangible 6-DOF flight, complete invisibility to players, no mob aggro (`NoTargetMode`), vitals/fatigue/hunger frozen, no fall/environmental damage.
    - **Physical Admin Avatar Mode:** Physical presence in the 3D world with collider restored, prestigious overhead DM billboard nametag (`[DUNGEON MASTER]` in gold/purple), direct local chat speaker, god mode toggle.
-   - **Instant 1-Key Hotkey Toggle:** Seamlessly switch between Spectator Spirit and Physical Avatar with `Ctrl + F8` (or dedicated button in Master Suite) with clear HUD status feedback.
+   - **Instant Hotkey Chord Toggle:** Seamlessly switch between Spectator Spirit and Physical Avatar with `Ctrl + Shift + F8` (or dedicated button in Master Suite) with clear HUD status feedback, avoiding collision with DFU's `F8` screenshot hotkey.
 2. **Pillar 2: God Flight & Tactical Cenital View:**
    - **6-DOF Noclip Flight:** Smooth WASD + Space/C flying with mouse look and mouse-scroll wheel speed scaling (2 to 150 m/s).
-   - **Cenital / Top-Down Tactical View:** Overhead camera lock (top-down view) with smooth scroll zoom to inspect encounters, town squares, and dungeon rooms.
-   - **Click-to-Teleport:** Shift + Left Click on any ground surface instantly teleports the DM or avatar to the targeted position.
+   - **Cenital / Top-Down Tactical View (`B`):** Press `B` while in FreeCam for an overhead camera lock (top-down view) with smooth scroll zoom to inspect encounters, town squares, and dungeon rooms.
+   - **Click-to-Teleport:** `Shift + Left Click` while in FreeCam (or `Ctrl + Shift + Left Click` while in DM Physical Avatar mode) on any ground surface instantly teleports the DM or avatar to the targeted position.
 3. **Pillar 3: Parametric Nametags & Floating Health Bars:**
    - Color-coded overhead billboard nametags: Gold/Purple for DM, Cyan for party members, Red for hostile foes, Green for neutral NPCs.
    - Distance falloff setting and optional health indicator.
@@ -26,9 +26,9 @@ This testing guide covers all features introduced in **Phase 14 (v0.9.14)**:
 
 ## Detailed Test Cases & Step-by-Step Instructions
 
-### [x] Case 1: Instant 1-Key DM Dual Entity Toggle (`Ctrl + F8` / Master Suite) - PASSED
+### [x] Case 1: Instant DM Dual Entity Toggle (`Ctrl + Shift + F8` / Master Suite) - PASSED
 - [x] Launch Daggerfall Unity and start or host a multiplayer session as Dungeon Master (Host or DM role).
-- [x] In-game, press **`Ctrl + F8`** (or open Master Suite with `Ctrl + F11` -> `[ Mundo & Clima ]` / `[ Party & DM ]` and click the Dual Mode toggle button).
+- [x] In-game, press **`Ctrl + Shift + F8`** (or open Master Suite with `Ctrl + Shift + F11` -> `[ Mundo & Clima ]` / `[ Party & DM ]` and click the Dual Mode toggle button).
 - [x] Verify HUD displays:
   - Entering Spectator: `"[DM DUAL MODE] Spectator Spirit (Zeus) ACTIVE - Invisible, Noclip Flight, No Aggro"`.
   - Exiting Spectator: `"[DM DUAL MODE] Physical Admin Avatar ACTIVE - Visible, Physical Collider Restored"`.
@@ -46,7 +46,7 @@ This testing guide covers all features introduced in **Phase 14 (v0.9.14)**:
 ---
 
 ### [x] Case 3: Physical Admin Avatar Manifestation & Golden Nametag - PASSED
-- [x] Fly to a chosen location in Spectator Spirit Mode and press **`Ctrl + F8`** to manifest as **Physical Admin Avatar**:
+- [x] Fly to a chosen location in Spectator Spirit Mode and press **`Ctrl + Shift + F8`** to manifest as **Physical Admin Avatar**:
   - [x] Verify the DM avatar materializes at the targeted ground location safely without falling into the void.
   - [x] Verify the character controller and physical collider are restored (avatar stands on ground, walks normally).
   - [x] On a connected client instance:
@@ -71,7 +71,7 @@ This testing guide covers all features introduced in **Phase 14 (v0.9.14)**:
 ---
 
 ### [ ] Case 5: Tactical Cenital / Top-Down View with Orthogonal Zoom (Pillar 2)
-- [ ] In flight mode, press **`B`** (or click `[Vista Cenital / Top-Down]` in Master Suite `Ctrl+F11` -> `[ Party & DM ]`).
+- [ ] In flight mode, press **`B`** (or click `[Vista Cenital / Top-Down]` in Master Suite `Ctrl+Shift+F11` -> `[ Party & DM ]`).
 - [ ] Verify camera smoothly rotates to look directly down (89.9° pitch) over the current area.
 - [ ] Mouse cursor becomes visible and unlocked for RTS-style strategic panning/targeting.
 - [ ] Verify scrolling the mouse wheel zooms the tactical camera altitude in and out smoothly (not flight speed).
@@ -93,5 +93,5 @@ This testing guide covers all features introduced in **Phase 14 (v0.9.14)**:
 - [ ] Verify overhead nametag color coding:
   - **Dungeon Master:** Golden / Purple (`[DUNGEON MASTER]`). **Always 100% visible across the entire scene, completely exempt from distance fadeout.**
   - **Party Members:** Bright Cyan with Player Name. Fades out smoothly with distance.
-- [ ] In Master Suite (`Ctrl + F11` -> `[ Party & DM ]`), adjust the **Nametag Fadeout Distance** slider (5m to 100m).
+- [ ] In Master Suite (`Ctrl + Shift + F11` -> `[ Party & DM ]`), adjust the **Nametag Fadeout Distance** slider (5m to 100m).
 - [ ] Verify player nametags fade out smoothly when moving beyond the configured distance threshold, while the DM nametag remains fully visible at all times.

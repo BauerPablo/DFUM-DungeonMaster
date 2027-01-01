@@ -19,16 +19,21 @@ This testing guide covers the final architecture milestone (**Phase 12**):
 ## Build Reference & Automation
 
 ### Method 1: Unity Editor Menu (1-Click)
-In the Unity Editor top menu bar, click:
-`Daggerfall Tools` -> `Build Standalone Windows Player (x64)`
-
-The build is automatically placed in:
-`Builds/StandaloneWindows64/DaggerfallUnity.exe`
+In the Unity Editor top menu bar, click either:
+- **Production Build (`StandaloneBuildHelper.BuildWindowsPlayer`):**
+  `Daggerfall Tools` -> `Build Standalone Windows Player (x64)`
+  Output: `Builds/StandaloneWindows64/DaggerfallUnity.exe`
+- **Testing Compilation (`StandaloneBuildHelper.BuildTestingPlayer`):**
+  Output: `z_Testing_compilation/Daggerfall Unity.exe` (automatically synced with Addressables v1.21.1 localization bundles and bundled `.dfmod` packages for local multi-instance testing).
 
 ### Method 2: Headless CLI Build
-Run the following PowerShell command:
+Run either of the following PowerShell commands from the `D:\11 Workspace\23 DFU - TTRPG` workspace:
 ```powershell
-& "C:\Program Files\Unity\Hub\Editor\2019.4.40f1\Editor\Unity.exe" -quit -batchmode -projectPath "D:\11 Workspace\17 DFU-Multiplayer" -executeMethod DaggerfallWorkshop.Editor.StandaloneBuildHelper.BuildWindowsPlayer -logFile build.log
+# Production Standalone Build (Builds/StandaloneWindows64/DaggerfallUnity.exe)
+& "C:\Program Files\Unity\Hub\Editor\2019.4.40f1\Editor\Unity.exe" -quit -batchmode -projectPath "D:\11 Workspace\23 DFU - TTRPG" -executeMethod DaggerfallWorkshop.StandaloneBuildHelper.BuildWindowsPlayer -logFile build.log
+
+# Local Testing Build (z_Testing_compilation/Daggerfall Unity.exe)
+& "C:\Program Files\Unity\Hub\Editor\2019.4.40f1\Editor\Unity.exe" -quit -batchmode -projectPath "D:\11 Workspace\23 DFU - TTRPG" -executeMethod DaggerfallWorkshop.StandaloneBuildHelper.BuildTestingPlayer -logFile build_testing.log
 ```
 
 ---
@@ -57,8 +62,8 @@ Run the following PowerShell command:
 ---
 
 ### [ ] Case 3: End-to-End Standalone Multiplayer Session
-- [ ] Launch `Builds/StandaloneWindows64/DaggerfallUnity.exe` (Instance 1 - Host).
-- [ ] In main menu, start or load game, press `Ctrl + F10` or open Network Menu, and click **`Host Server (KCP)`**.
+- [ ] Launch `Builds/StandaloneWindows64/DaggerfallUnity.exe` or `z_Testing_compilation/Daggerfall Unity.exe` (Instance 1 - Host).
+- [ ] On the main menu, click **`MULTIPLAYER LOBBY`** (or in-game press `Ctrl + Shift + F10`), open the **`HOST`** tab, and start the KCP server.
 - [ ] Launch a second instance (Instance 2 - Client):
   - [ ] Can be either Unity Editor or a second standalone executable instance.
   - [ ] Connect to `127.0.0.1` (or LAN/VPN IP).

@@ -8,14 +8,15 @@ This testing guide covers all features introduced in **Phase 16 (v0.9.16)** of t
 2. **Local Ghost Puppet Preview (`DMRtsPlacementController`):**
    - Purely client-side preview object that follows the mouse cursor in real-time.
    - Zero network transmission or packet replication while previewing (100% invisible to remote clients).
-3. **Dynamic Facing Rotation (Mouse Wheel):**
-   - Rotating the mouse scroll wheel spins the entity's facing orientation in smooth increments prior to placement.
+3. **Dynamic Facing Rotation (`Scroll` or `Q` / `E`):**
+   - Rotating the mouse scroll wheel or pressing `Q` / `E` spins the entity's facing orientation in `15°` increments prior to placement.
 4. **Collision & Slope Validation (Green / Red Tint):**
    - Real-time `Physics.OverlapCapsule` bounds test.
    - **Green Tint (Valid):** Clear ground, no overlapping colliders, walkable slope angle.
    - **Red Tint (Invalid):** Overlapping an existing entity, wall collision, or excessive/unwalkable incline.
-5. **Authoritative Spawn & Clean Cancellation:**
+5. **Authoritative Spawn, Multi-Spawn & Clean Cancellation:**
    - **Left Click:** Confirms placement, cleans up local ghost, and dispatches authoritative spawn on Host/Server (`MsgSpawnEnemy` or `MsgSpawnLoot`), replicating to all clients.
+   - **`Shift + Left Click`:** Multi-spawns continuously at each clicked point without exiting placement mode.
    - **Right Click / Esc:** Cancels RTS placement mode cleanly with zero network impact.
 6. **Multi-Perspective Compatibility:**
    - Works seamlessly in First-Person Avatar view, Spectator FreeCam flight, and Cenital/Top-Down tactical camera.
@@ -34,9 +35,9 @@ This testing guide covers all features introduced in **Phase 16 (v0.9.16)** of t
 
 ### [x] Case 1: Enter RTS Placement Mode & Ghost Preview Instantiation
 - [x] Launch game and host a multiplayer session as Dungeon Master.
-- [x] Open Master Suite (`Ctrl + F11`) -> `[ Spawns & NPCs ]`.
+- [x] Open Master Suite (`Ctrl + Shift + F11`) -> `[ Spawns & NPCs ]`.
 - [x] Select any creature (e.g. *SkeletalWarrior*, *Daedroth*, or *Orc*).
-- [x] Click **`✦ Colocación Táctica (Modo RTS Ghost) ✦`** (or press shortcut `Ctrl + R`).
+- [x] Click **`✦ Colocación Táctica (Modo RTS Ghost) ✦`** (or press shortcut **`Ctrl + Shift + R`**, avoiding collision with DFU's `R` Rest key).
 - [x] Verify:
   - Master Suite modal minimizes or closes temporarily to give full view of the world.
   - A semitransparent Ghost Puppet matching the creature appears at the cursor location.
@@ -58,10 +59,10 @@ This testing guide covers all features introduced in **Phase 16 (v0.9.16)** of t
 
 ---
 
-### [x] Case 3: Entity Rotation via Mouse Scroll Wheel
+### [x] Case 3: Entity Rotation via Mouse Scroll Wheel & `Q`/`E` Keys
 - [x] While ghost puppet is hovering over a valid surface:
-  - [x] Scroll mouse wheel **UP**: verify the creature rotates clockwise.
-  - [x] Scroll mouse wheel **DOWN**: verify the creature rotates counter-clockwise.
+  - [x] Scroll mouse wheel **UP** (or press **`E`**): verify the creature rotates clockwise in `15°` increments.
+  - [x] Scroll mouse wheel **DOWN** (or press **`Q`**): verify the creature rotates counter-clockwise in `15°` increments.
   - [x] Verify rotation indicator or facing direction arrow is clearly visible.
 
 ---
@@ -77,8 +78,8 @@ This testing guide covers all features introduced in **Phase 16 (v0.9.16)** of t
 
 ---
 
-### [x] Case 5: Authoritative Spawn Confirmation & Network Replication
-- [x] Position ghost puppet on a valid (Green) spot, set a specific rotation, and **Left Click**.
+### [x] Case 5: Authoritative Spawn Confirmation, Multi-Spawn & Network Replication
+- [x] Position ghost puppet on a valid (Green) spot, set a specific rotation, and **Left Click** (or hold **`Shift + Left Click`** to chain-spawn multiple creatures without exiting placement mode).
 - [x] Verify:
   - Local ghost puppet disappears cleanly.
   - The actual creature spawns instantly at that exact coordinate facing the specified rotation.
@@ -101,9 +102,9 @@ This testing guide covers all features introduced in **Phase 16 (v0.9.16)** of t
 ---
 
 ### [x] Case 7: RTS Placement from FreeCam & Tactical Cenital View
-- [x] Enter **Spectator Spirit Mode** (`Ctrl + F8`) or activate **FreeCam**.
-- [x] Fly high above the battlefield or toggle **Cenital / Top-Down View** (`F9`).
-- [x] Press `Ctrl + R` (or select from Master Suite) to enter RTS Placement mode.
+- [x] Enter **Spectator Spirit Mode** (`Ctrl + Shift + F8`) or activate **FreeCam**.
+- [x] Fly high above the battlefield or toggle **Cenital / Top-Down View** (**`B`**).
+- [x] Press **`Ctrl + Shift + R`** (or select from Master Suite) to enter RTS Placement mode.
 - [x] Verify:
   - Raycast works accurately from high altitudes (up to 150m).
   - You can place guards or ambushing monsters strategically from a commander perspective.

@@ -6,15 +6,34 @@ Este archivo registra las funcionalidades, mejoras estéticas y optimizaciones p
 
 ## 1. Animaciones y Sprites de Jugador
 
-- [ ] **Animaciones de Caminar Agachado (Crouch-Walk):**
-  - Actualmente, el estado agachado utiliza sprites estáticos en cuclillas (`25-0.PNG` de frente y `25-1.PNG` de espaldas).
-  - Diseñar e incorporar los frames de animación de pasos agachados (caminar en cuclillas) para las distintas clases/archivos de texturas (`TEXTURE.488`, etc.).
-  - Sincronizar el ciclo de fotogramas cuando el jugador se desplaza mientras mantiene la tecla de agachado presionada (`isCrouching && isMoving`).
+- [x] **Animaciones de Caminar Agachado (Crouch-Walk) y Sentado (Sit):**
+  - Generados 204 sprites pixel-art a partir de los archivos reales de `arena2` para los **17 arquetipos de clase/género** (`TEXTURE.399`, `TEXTURE.475`..`TEXTURE.490`) con vistas Frente, Espalda y Costado (espejado Izq/Der): `25-0..25-8` (agachado + ciclo de pasos crouch-walk) y `26-0..26-2` (sentado).
+  - Mecánica de sentarse con tecla **`X`** o **`/sit`** (baja suave de cámara local y levantado automático al moverse/saltar/atacar) sincronizada en red vía `MsgPlayerTransform.isSitting` y `NativePlayerPuppet`.
 
-- [ ] **Sprites de Agachado para Otras Clases:**
-  - Incorporar frames de agachado para el resto de los arquetipos de personaje (`Ladrón/484`, `Mago/476`, `Caballero/490`, etc.) y sus variantes femeninas.
-
-
+prompt:"La creacion de personajes cuando se quiere hacer en multiplayer, no esta andando
+  bien. aparecen las  etapas de cada seccion y cuesta avanzar en las selecciones, uno
+  apreta ok para finalizar el personaje y no locrea, retrocede al paso anterior,
+  despues de varios intentos se logra crear el personaje.
+  
+  Al finalizar la creacion de personaje arranca el juego directamente en ese personaje
+  y no permite marcar que esta listo para sincronizar con el HOST. Deberia volver al
+  lobby.
+  
+  Tal vez podriamos refactorizar la creacion de personaje con el nuevo estilo del menu
+  y asi que sea mas intuitivo y siguiendo la estetica.
+  
+  Quiero que terminado cada personaje neuvo se retorne al lobby y cuando el DM, vea
+  todas las marcas ready, permita lanzar la partida.
+  
+  Por otro lado, estaria bueno que el DM permita a todos los personajes, nuevos y
+  viejos o ya creados. al iniciar una partida o campaña nueva, seleccionar el lugar de
+  inicio de cada personaje, individualmente. En las afueras de las ciudades o pueblos
+  o que todos salgan del mismo lugar.
+  
+  Campañas ya iniciadas, simplemente se inicia con los personajes en el ultimo
+  guardado de cada uno.
+  
+  Tenes alguna pregunta al respecto?"
 
 v1.0.0
 - [ ] **Menu de DM para crear Histoprias de Rol**
@@ -88,7 +107,7 @@ v1.1.0
 - [x] **Dramatic Deaths:** Animaciones de muerte más orgánicas en clientes.
 - [x] **Bloodfall:** Efectos visuales de sangre y partículas de combate.
 - [x] **Readied Spellcasting Hands:** Gráficos de manos preparadas al lanzar hechizos.
-- [ ] **Eye of the Beholder:** Perspectiva de cámara en tercera persona local.
+- [x] **Eye of the Beholder:** Perspectiva de cámara en tercera persona local (`Tier1_Windows`).
 - [ ] **Selfie Cam:** Cámara libre para fotos del personaje.
 - [x] **Falling Down:** Protección local contra caídas al vacío por bugs de colisión.
 
@@ -116,33 +135,32 @@ v1.1.0
 ### 🔴 Tier 3 — v0.9.24 (Simulación, Spawns, Supervivencia y Mecánicas Complejas)
 > **Riesgo Netcode: Alto.** Requieren componentes de sincronización (`DFUBridgeComponent`), autoridad del Host y/o integración con la suite del DM.
 
-- [ ] **Climates & Calories:** Supervivencia, hambre, sed y temperatura (integrado a Fase 18).
-- [ ] **Daggerfall Enemy Expansion:** 50 enemigos nuevos (requiere integrar con Spawner del DM).
-- [ ] **Warm Ashes Wilderness Events:** Eventos de asalto y patrullas aleatorias en el mapa.
-- [ ] **Lives of Raiders:** Batallas a gran escala cerca de granjas.
-- [ ] **Things Betwixt:** Encuentros aleatorios durante viajes rápidos.
-- [ ] **Random Little Quests:** Sistema de misiones emergentes generadas en runtime.
-- [ ] **Decorator:** Muebles y objetos colocables (requiere sincronización de entidades).
-- [ ] **Piece of Chalk:** Marcas de tiza en mazmorras (requiere sincronización en red).
-- [ ] **Airships:** Naves aéreas pilotables con control de tripulación.
-- [ ] **Come Sail Away:** Barcos y navegación a vela en tiempo real.
-- [ ] **Dragon Rider:** Monturas aéreas (requiere sincronizar puppet con otros jugadores).
-- [ ] **Roleplay and Realism Items:** Modificación de loot, pociones y economías de tiendas.
-- [ ] **Unleveled Loot:** Desactivación de loot escalado (lógica autoritativa).
-- [ ] **Guaranteed Ingredient Lootdrops:** Fórmulas de botín de ingredientes.
-- [ ] **Language Skills Overhaul:** Diplomacia y reclutamiento de enemigos pacificados.
-- [ ] **Skulduggery:** Habilidades de sigilo y forzado de cerraduras.
-- [ ] **Killer Instincts:** Tácticas de combate e inteligencia artificial enemiga.
-- [ ] **Bards and Balladeers:** Facción y mecánicas musicales/actuación.
-- [ ] **Free Rein:** Físicas y control avanzado de caballos.
-- [ ] **Arrow Variety:** Flechas con efectos especiales de área/daño.
-- [ ] **Borrow Skin:** Mod de druida / metamorfosis.
-- [ ] **Astrid's Guide to Necromancy:** Summons y secuaces (validar límite de entidades en party).
-- [ ] **Astrid's Guide to Vampirism:** Mecánicas de vampirismo.
-- [ ] **Weathermancy:** Control y conjuros meteorológicos.
-- [ ] **Sit and Loiter:** Sentarse en muebles (requiere animaciones/sincronización de estado).
-- [ ] **Paints and Dyes:** Tintes de ropa y armadura (integrar con sync de avatares).
-- [ ] **Useful Console Commands:** Comandos de consola útiles para testing y DM.
+- [x] **Climates & Calories:** Supervivencia, hambre, sed y temperatura (integrado a Fase 18 + provisión dinámica en Equipo Inicial del creador).
+- [x] **Daggerfall Enemy Expansion:** 50 enemigos nuevos (integrado al Bestiario/Spawner RTS del DM vía `Mods (DEE)` y `GameObjectHelper.EnemyDict`).
+- [x] **Warm Ashes Wilderness Events:** Eventos de asalto y patrullas aleatorias (autoridad del Host vía `GameObjectHelper.CreateEnemy` / `CreateFoeSpawner`).
+- [x] **Lives of Raiders:** Batallas y bandidos (autoridad del Host y replicación automática a clientes).
+- [x] **Decorator:** Muebles y objetos colocables (sincronizado vía `DFUWorldPropSyncController`).
+- [x] **Piece of Chalk:** Marcas de tiza en mazmorras (sincronizado vía `DFUWorldPropSyncController`).
+- [x] **Airships:** Naves aéreas pilotables (`Airships.dfmod` + `Airships.txt`, estado sincronizado vía `MsgPlayerTransform.mountState` y badge `[EN AERONAVE]`).
+- [x] **Come Sail Away:** Barcos y navegación a vela en tiempo real (estado sincronizado vía `mountState` y badge `[EN BARCO]`).
+- [x] **Dragon Rider:** Monturas aéreas (sincronización de estado `mountState` con visual de `Dragonling` volando bajo el jinete en `NativePlayerPuppet` y badge `[EN DRAGÓN]`).
+- [x] **Roleplay and Realism Items:** Modificación de loot, pociones y economías de tiendas.
+- [x] **Unleveled Loot:** Desactivación de loot escalado (lógica autoritativa).
+- [x] **Guaranteed Ingredient Lootdrops:** Fórmulas de botín de ingredientes.
+- [x] **Language Skills Overhaul:** Diplomacia y reclutamiento de enemigos pacificados.
+- [x] **Skulduggery (+ Skulduggery Fixer):** Habilidades de sigilo, robo y forzado de cerraduras.
+- [x] **Killer Instincts:** Tácticas de combate e inteligencia artificial enemiga.
+- [x] **Bards and Balladeers:** Facción y mecánicas musicales/actuación (incluyendo `Books` y `QuestPacks/Harbinger451`).
+- [x] **Free Rein:** Físicas y control avanzado de caballos (sincronización de montura en `NativePlayerPuppet` con billboard equino y badge `[A CABALLO]`).
+- [x] **Arrow Variety:** Flechas con efectos especiales de área/daño.
+- [x] **Borrowed Skins (Borrow Skin):** Mod de druida / metamorfosis (`borrowedskins.dfmod`).
+- [x] **Astrid's Guide to Necromancy:** Summons y secuaces necrománticos.
+- [x] **Astrid's Guide to Vampirism:** Mecánicas ampliadas de vampirismo.
+- [x] **Weathermancer:** Control y conjuros meteorológicos (sincronización bidireccional Cliente -> Host -> Todos con guardia anti-eco en `DFUNetworkManager`).
+- [x] **Sit and Loiter:** Sentarse e interactuar con mobiliario (integrado con poses de sentado sincronizadas).
+- [x] **Paints and Dyes:** Tintes de ropa y armadura.
+- [x] **Useful Console Commands:** Comandos de consola útiles para testing y DM.
+- [x] **Extras Tier 3 integrados:** **Tome of Battle** (v2.2) y **Monster-University** (v1.0.0).
 
 
 ---

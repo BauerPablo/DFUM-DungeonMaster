@@ -89,7 +89,7 @@ This testing guide covers all features introduced in **Phase 21 (v0.9.21)** of t
 
 ## Menú de Pruebas DM: Pestaña "Eventos & Justicia"
 
-Para facilitar la verificación de todos estos escenarios sin tener que esperar eventos aleatorios en el mundo, se agregó la pestaña **"Eventos & Justicia"** en la **TTRPG Master Suite (Ctrl+F10 / Ctrl+F11)**:
+Para facilitar la verificación de todos estos escenarios sin tener que esperar eventos aleatorios en el mundo, se agregó la pestaña **"Eventos & Justicia"** en la **TTRPG Master Suite (`Ctrl+Shift+F10` / `Ctrl+Shift+F11`)**:
 
 1. **Selector de Personaje Objetivo:**
    - Permite elegir a cualquier jugador de la party: `[X] Host (Nombre)` o `[ ] Cliente 1 (Nombre)`.

@@ -67,8 +67,8 @@ This testing guide covers all features introduced and verified in **Phase 13 (v0
 
 ---
 
-### [x] Case 4: Unified In-Game TTRPG Master Suite Navigation (`Ctrl + F11`)
-- [x] In-game, press **`Ctrl + F11`**.
+### [x] Case 4: Unified In-Game TTRPG Master Suite Navigation (`Ctrl + Shift + F10` / `Ctrl + Shift + F11`)
+- [x] In-game, press **`Ctrl + Shift + F11`** (or **`Ctrl + Shift + F10`**).
 - [x] Verify the unified **DFU TTRPG MASTER SUITE** window opens with 6 top tabs:
   - `[ Red & Sesión ]`
   - `[ Spawns & NPCs ]`
@@ -78,26 +78,26 @@ This testing guide covers all features introduced and verified in **Phase 13 (v0
   - `[ Party & DM ]`
 - [x] Verify log filter radio buttons have clean circular icons without horizontal strikethrough lines.
 - [x] Under `Quests & Diálogos`, verify `Cancel` (72px) and `Complete` (84px) button labels fit cleanly without text cutoff.
-- [x] Press **`Esc`** or click **`Cerrar (Esc / Ctrl+F11)`**; verify window closes and mouse cursor relocks.
+- [x] Press **`Esc`** or **`Ctrl + Shift + F11`** (or click the close button); verify window closes and mouse cursor relocks.
 
 ---
 
-### [x] Case 5: Direct Tab Hotkey Navigation (`Ctrl+F10`, `Ctrl+F12`, `Ctrl+F7`)
+### [x] Case 5: Direct Tab Hotkey Navigation (`Ctrl+Shift+F10`, `Ctrl+Shift+F11`, `Ctrl+Shift+F12`, `Ctrl+Shift+F7`)
 - [x] With Master Suite closed:
-  - Press **`Ctrl + F10`**: Master Suite opens directly on **Red & Sesión** tab.
-  - Press **`Ctrl + F10`** again: Master Suite closes.
-  - Press **`Ctrl + F12`** (Host/DM): Master Suite opens directly on **Loot & Forja** tab.
-  - Press **`Ctrl + F7`** (Host/DM): Master Suite opens directly on **Quests & Diálogos** tab.
-  - With window open on **Quests & Diálogos**, press **`Ctrl + F12`**: Swaps tab directly to **Loot & Forja**.
+  - Press **`Ctrl + Shift + F10`** (or **`Ctrl + Shift + F11`**): Master Suite opens directly on **Red & Sesión** / active Master Suite tab.
+  - Press **`Ctrl + Shift + F10`** (or **`Ctrl + Shift + F11`**) again: Master Suite closes.
+  - Press **`Ctrl + Shift + F12`** (Host/DM): Master Suite opens directly on **Loot & Forja** tab.
+  - Press **`Ctrl + Shift + F7`** (Host/DM): Master Suite opens directly on **Quests & Diálogos** tab.
+  - With window open on **Quests & Diálogos**, press **`Ctrl + Shift + F12`**: Swaps tab directly to **Loot & Forja**.
 
 ---
 
 ### [x] Case 6: Tab Content Functionality & DM Security
 - [x] On Pure Client (non-host / non-DM):
-  - In Master Suite (`Ctrl + F11`), verify all 6 tabs are displayed in the header.
+  - In Master Suite (`Ctrl + Shift + F10` / `Ctrl + Shift + F11`), verify all 6 tabs are displayed in the header.
   - Verify the 5 DM tabs (`Spawns`, `Mundo`, `Quests`, `Loot`, `Party`) are disabled (`GUI.enabled = false`) and tagged with `(DM)`.
   - Verify only **`Red & Sesión`** is enabled and interactive for the client.
-  - Verify pressing `Ctrl + F7` or `Ctrl + F12` as a client does not bypass security into DM tabs.
+  - Verify pressing `Ctrl + Shift + F7` or `Ctrl + Shift + F12` as a client does not bypass security into DM tabs.
 - [x] On Host / DM:
   - In `[ Spawns & NPCs ]`: Spawn enemies and civilians; verify despawn works.
   - In `[ Mundo & Clima ]`: Adjust time and weather; verify synchronization across peers.

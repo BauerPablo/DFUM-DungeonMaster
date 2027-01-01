@@ -17,7 +17,7 @@ This testing guide covers all features introduced in **Phase 17 (v0.9.17)** of t
      - **Skill < 20:** Scrambled into authentic guttural/exotic syllables.
      - **Dungeon Master:** Always receives translated text with `[Language -> DM]` tag.
 3. **Retro Dark Fantasy Chat Window (`DMChatController`):**
-   - Opened with `Enter` (or `T`).
+   - Opened with `Y` and closed with `Esc` (`Enter` outside chat remains DFU's `ActivateCursor` toggle; `Y` chat opening is suppressed while a Party Vote modal is active on top).
    - Clean scrollable log with channel color-coding, autoscroll to bottom, and command autocomplete.
 4. **Visual D20 Tray & Baldur's Gate 3-Style DC Challenge (`DMDiceTrayController`):**
    - Top-center triangular puller tab (`▼ D20 ▼`) unfolding a pixel-art rolling tray.
@@ -49,13 +49,14 @@ This testing guide covers all features introduced in **Phase 17 (v0.9.17)** of t
   - [ ] Verify chat window opens at bottom-left with translucent dark slate & bronze filigree border.
   - [ ] Text input field immediately receives keyboard focus.
   - [ ] Player movement and mouse look freeze cleanly so typing letters (`W`, `A`, `S`, `D`, `T`, `I`, etc.) never moves the character or opens vanilla menus.
+  - [ ] Trigger a Party Vote modal (e.g., Quest Offer, Travel, or Rest vote) and press **`Y`** while it is displayed: verify chat opening is suppressed while the Party Vote modal is active on top.
 - [ ] **DM Chord Blocking Verification (`Ctrl + Shift + [Key]`):**
-  - [ ] Press **`Ctrl + Shift + F10`**: verify TTRPG Master Suite opens cleanly.
+  - [ ] Press **`Ctrl + Shift + F10`** or **`Ctrl + Shift + F11`**: verify TTRPG Master Suite opens cleanly (and **`Ctrl + Shift + F7`** / **`Ctrl + Shift + F12`** open Quests / Loot & Forge directly for the DM).
   - [ ] Press **`Ctrl + Shift + R`**: verify Tactical RTS Spawner activates WITHOUT opening the vanilla Rest (`R`) window.
   - [ ] Press **`Ctrl + Shift + H`**: verify NPC Possession activates WITHOUT triggering the Switch Hand (`H`) weapon animation.
   - [ ] Press **`Ctrl + Shift + F8`**: verify FreeCam / DM Entity Mode toggles WITHOUT taking a vanilla screenshot (`F8`).
 - [ ] **Auto-Fadeout Verification:**
-  - [ ] Type a message in chat and press **`Enter`** (or press **`Esc`** to cancel):
+  - [ ] With chat open (`Y`), type a message and press **`Enter`** to send (or press **`Esc`** to close):
   - [ ] Input line closes, movement restores.
   - [ ] Chat log remains visible at full opacity for ~7 seconds, then smoothly fades out over ~2.5 seconds to 100% transparency.
   - [ ] When fully faded out, the screen is completely unobstructed.
@@ -68,7 +69,7 @@ This testing guide covers all features introduced in **Phase 17 (v0.9.17)** of t
 
 ### [ ] Case 2: Local Chat (`/say`) & Overhead Speech Bubble (< 25m)
 - [ ] With two connected characters standing within 10 meters of each other:
-  - [ ] Player A types: `"¡Cuidado con la trampa del pasillo!"` and presses Enter.
+  - [ ] Player A presses **`Y`**, types: `"¡Cuidado con la trampa del pasillo!"` and presses **`Enter`** to send.
   - [ ] Verify message appears in local chat log in Ivory/White text.
   - [ ] Verify 3D overhead speech bubble appears above Player A's puppet.
 - [ ] Have Player B walk further than 30 meters away:

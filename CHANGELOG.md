@@ -7,6 +7,33 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.2.0-TTRPG] - 2027-01-01 (Tier 3 Mod Pack & Dark Fantasy TTRPG Expansion)
+
+### Added
+- **28 Bundled Tier 3 Community Mods (73 Mods Total):** Expanded the turnkey Windows x64 pack from 44 mods (Tier 1 & 2) to **73 verified mods** across Tier 1 (19), Tier 2 (26), and Tier 3 (28), complete with companion data files (`Airships.txt`, `Decorator.txt`, *Bards & Balladeers* `Books`/`QuestPacks`, and pose `Textures`). See [`Docs/MOD_CREDITS.md`](Docs/MOD_CREDITS.md) and [`Docs/TESTING_TIER3_MODS.md`](Docs/TESTING_TIER3_MODS.md).
+- **Tier 3 Multiplayer Netcode Hooks:**
+  - **Mounts & Vehicles Replication:** Synchronized `mountState` with remote horse billboard / animated flying `Dragonling` visuals and overhead state badges (`[A CABALLO]`, `[EN CARRETA]`, `[EN DRAGÓN]`, `[EN BARCO]`, `[EN AERONAVE]`) for *Free Rein*, *Dragon Rider*, *Come Sail Away*, and *Airships*.
+  - **Bidirectional Weather Sync (`Weathermancer`):** Client-cast weather spells propagate `Client -> Host -> All Peers` with anti-echo suppression.
+  - **Runtime World Prop Sync (`DFUWorldPropSyncController`):** Replicates *Decorator* furniture/props and *Piece of Chalk* dungeon marks across peers, including deletion and cell re-entry/late-join restoration.
+  - **Host-Authoritative Encounters & Bestiary:** Integrated all 50 *Daggerfall Enemy Expansion (DEE)* creatures into the DM RTS Spawner (`Mods (DEE)`) and enforced Host authority for *Warm Ashes* and *Lives of Raiders* encounters.
+- **DM Mod Abilities & Climates & Calories Tab (`DMModAbilitiesController`):** Added an 8th Master Suite tab dedicated to *Climates & Calories* survival management plus DM controls for Tier 3 mounts/vehicles and mod archetypes (*Necromancy*, *Druid / Borrowed Skins*, *Vampirism*, *Weathermancer*).
+- **Dark Fantasy Character Creator & Starting Outfitter (`DaggerfallDarkFantasyCharCreatorWindow`, `StartingEquipmentCatalog`):** Custom unified dark-fantasy character wizard with a 120 GP TTRPG starting equipment shop (including a dynamic `FOOD` tab populated from *Climates & Calories*) that cleanly returns finished characters to the Multiplayer Lobby for Ready-check launch.
+- **DM Campaign Starting Location Picker (`DaggerfallCampaignSpawnPickerWindow`):** Split-screen interactive Iliac Bay map allowing the DM to assign a shared or per-character starting settlement when launching a new campaign.
+- **Handheld Torches & Lanterns (`HandheldLightController`):** First-person torch/lantern toggle (`G`), throwable burning lights (`Shift + G` / `Alt + G`) with physics bounce, flickering dynamic illumination, ground pickup (`IPlayerActivable`), and full multiplayer synchronization.
+- **Expanded DM Loot Forge (`DMLootForgeUI`):** Complete searchable catalog covering all vanilla Daggerfall item categories plus custom mod items, material selector, multi-item drop basket, direct inventory delivery, and 1-click random surprise loot generator.
+- **Class/Gender Crouch-Walk & Sitting Poses (`X` / `/sit`):** Generated 204 directional pixel-art sprites across all 17 class/gender archetypes (`TEXTURE.399`, `475`–`490`) with smooth local camera lowering and synced remote poses.
+- **Complete User Manual (`USER_MANUAL.md`):** Added a comprehensive Player & Dungeon Master manual documenting all controls, lobby flows, cooperative mechanics, all 8 Master Suite tabs, and all 73 bundled mods.
+
+### Changed
+- **Collision-Free DM Hotkey Standard:** Standardized all DM shortcuts to `Ctrl + Shift + <Key>` (`Ctrl+Shift+F7/F8/F10/F11/F12/H/R`) and chat toggle to `Y` so native Daggerfall Unity bindings (`F8`, `H`, `R`, `F11`, `Enter`) never collide.
+- **Testing & Build Automation (`StandaloneBuildHelper`):** Automatically syncs `Tier1_Windows`, `Tier3_Windows`, `Books`, `QuestPacks`, and pose `Textures` across local test builds.
+
+### Fixed
+- **Multiplayer Character Creation Flow:** Fixed wizard step navigation stalls and prevented newly created characters from launching immediately into single-player instead of returning to the Multiplayer Lobby.
+- **Exterior Coordinate Normalization & Transition Sync:** Improved floating-origin exterior coordinate wire normalization (`NormalizeExteriorPositionForWire`) and cell transition synchronization across heavily modded worlds.
+
+---
+
 ## [1.1.1-TTRPG] - 2026-12-23 (Phase 22)
 
 ### Added

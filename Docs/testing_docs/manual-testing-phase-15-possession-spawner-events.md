@@ -3,10 +3,10 @@
 ## Overview
 This testing guide covers all features introduced in **Phase 15 (v0.9.15)** of the DFUM TTRPG Master Suite:
 1. **Pillar 1: DM NPC & Monster Possession (`DMNpcController`):**
-   - Direct possession of any living enemy or town civilian.
+   - Direct possession of any living enemy or town civilian (`Ctrl + Shift + H`, avoiding collision with DFU's `H` switch-hand hotkey).
    - 3rd-person chase and 1st-person eye view toggle (`Tab`).
    - WASD movement, Sprint, Space jump, Left-click melee attacks.
-   - Clean release (`Esc` or `F8`) with zero desync, restoring DM camera and state.
+   - Clean release (`Esc`, `F8`, or `Ctrl + Shift + H`) with zero desync, restoring DM camera and state.
 2. **Pillar 2: Complete Bestiary & Hierarchical Spawner:**
    - Categorized catalog: *No-Muertos*, *Monstruos*, *Daedra*, *Humanoides*, *Fauna*.
    - Real-time instant search filter across all Daggerfall `MobileTypes`.
@@ -35,10 +35,10 @@ This testing guide covers all features introduced in **Phase 15 (v0.9.15)** of t
 ## Detailed Test Cases & Step-by-Step Instructions
 
 ### [x] Case 1: Inhabit / Possess an Enemy or NPC (Pillar 1)
-- [x] Host or join as Dungeon Master (`Ctrl + F11` to open Master Suite).
+- [x] Host or join as Dungeon Master (`Ctrl + Shift + F11` or `Ctrl + Shift + F10` to open Master Suite).
 - [x] In the `[ Spawns & NPCs ]` tab, spawn any enemy (e.g. *SkeletalWarrior* or *Orc*).
 - [x] Aim your crosshair at the spawned creature.
-- [x] Click **`✦ Poseer Objetivo Apuntado (Aim & Inhabit) [Ctrl+H] ✦`** in the menu, OR simply press **`Ctrl + H`** in real time while aiming at it.
+- [x] Click **`✦ Poseer Objetivo Apuntado (Aim & Inhabit) ✦`** in the menu, OR press **`Ctrl + Shift + H`** in real time while aiming at it.
 - [x] Verify:
   - HUD displays: `"[DM Possession] POSSESSION ACTIVE: SkeletalWarrior..."`
   - Autonomous AI (`EnemyMotor`, `EnemyAttack`) freezes immediately.
@@ -55,8 +55,8 @@ This testing guide covers all features introduced in **Phase 15 (v0.9.15)** of t
 
 ---
 
-### [x] Case 3: Seamless Release of Possession (`Esc` / `F8` / `Ctrl+H`) (Pillar 1)
-- [x] While controlling the creature, press **`Esc`**, **`F8`**, or **`Ctrl + H`** (or click `✦ Liberar Posesión ✦` in Master Suite).
+### [x] Case 3: Seamless Release of Possession (`Esc` / `F8` / `Ctrl+Shift+H`) (Pillar 1)
+- [x] While controlling the creature, press **`Esc`**, **`F8`**, or **`Ctrl + Shift + H`** (or click `✦ Liberar Posesión ✦` in Master Suite).
 - [x] Verify:
   - Creature's autonomous AI is restored.
   - DM camera detaches and returns smoothly to previous player/spectator position.
@@ -65,7 +65,7 @@ This testing guide covers all features introduced in **Phase 15 (v0.9.15)** of t
 ---
 
 ### [x] Case 4: Hierarchical Bestiary & Instant Search Filter (Pillar 2)
-- [x] Open Master Suite (`Ctrl + F11`) -> `[ Spawns & NPCs ]`.
+- [x] Open Master Suite (`Ctrl + Shift + F11`) -> `[ Spawns & NPCs ]`.
 - [x] Switch between category tabs: `[Todos]`, `[No-Muertos]`, `[Monstruos]`, `[Daedra]`, `[Humanoides]`, `[Fauna]`.
 - [x] Type in the search box (e.g., `"Lich"`, `"Daedra"`, `"Guard"`, `"Dragon"`).
 - [x] Verify the list filters instantaneously.
@@ -81,7 +81,7 @@ This testing guide covers all features introduced in **Phase 15 (v0.9.15)** of t
 ---
 
 ### [x] Case 6: Loot Forge (Pillar 3)
-- [x] Open Master Suite -> `[ Loot & Forja ]`.
+- [x] Open Master Suite (`Ctrl + Shift + F12` or `Ctrl + Shift + F11` -> `[ Loot & Forja ]`).
 - [x] Under **✦ FORJA DE OBJETOS PERSONALIZADOS (LOOT FORGE) ✦**:
   - [x] Select Weapon: *Dai-Katana*, Material: *Daedric*. Select Recipient (DM or party client) and click **`✦ Al Inventario ✦`**. Open inventory (`F6`) and verify a *Daedric Dai-Katana* is present on target.
   - [x] Select Armor: *Cuirass*, Material: *Ebony*. Click **`✦ En Suelo (Público) ✦`**. Verify an ebony cuirass loot container appears at feet and replicates to all connected clients.
