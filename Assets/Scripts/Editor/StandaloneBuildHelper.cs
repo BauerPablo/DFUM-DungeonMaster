@@ -60,7 +60,7 @@ namespace DaggerfallWorkshop
             SyncAddressablesToTestingBuild(aaPath, projectRoot);
         }
 
-        private static void SyncAddressablesToTestingBuild(string aaWindowsPath, string projectRoot)
+        private static void SyncAddressablesToTestingBuild(string aaWindowsPath, string projectRoot, bool forceOverwrite = false)
         {
             try
             {
@@ -75,7 +75,7 @@ namespace DaggerfallWorkshop
 
                 string targetAaRoot = Path.Combine(targetStreamingAssets, "aa");
                 string targetSettings = Path.Combine(targetAaRoot, "Windows", "settings.json");
-                if (File.Exists(targetSettings) && File.ReadAllText(targetSettings).Contains("\"1.21.1\""))
+                if (!forceOverwrite && File.Exists(targetSettings) && File.ReadAllText(targetSettings).Contains("\"1.21.1\""))
                     return;
 
                 foreach (string dirPath in Directory.GetDirectories(sourceAaRoot, "*", SearchOption.AllDirectories))
@@ -91,6 +91,78 @@ namespace DaggerfallWorkshop
             catch (System.Exception ex)
             {
                 Debug.LogWarning($"[DFU Build] Could not sync Addressables to z_Testing_compilation: {ex.Message}");
+            }
+        }
+
+        private static void SyncTestingBinariesToSiblingClone(string projectRoot, string sourceBuildDir, string siblingCloneDirName)
+        {
+            try
+            {
+                string srcRoot = Path.Combine(projectRoot, sourceBuildDir);
+                string dstRoot = Path.Combine(projectRoot, siblingCloneDirName);
+                if (!Directory.Exists(srcRoot) || !Directory.Exists(dstRoot))
+                    return;
+
+                foreach (string rootFile in Directory.GetFiles(srcRoot, "*.*", SearchOption.TopDirectoryOnly))
+                {
+                    File.Copy(rootFile, Path.Combine(dstRoot, Path.GetFileName(rootFile)), true);
+                }
+
+                string srcData = Path.Combine(srcRoot, "Daggerfall Unity_Data");
+                string dstData = Path.Combine(dstRoot, "Daggerfall Unity_Data");
+                if (Directory.Exists(srcData) && Directory.Exists(dstData))
+                {
+                    foreach (string dataFile in Directory.GetFiles(srcData, "*.*", SearchOption.TopDirectoryOnly))
+                    {
+                        File.Copy(dataFile, Path.Combine(dstData, Path.GetFileName(dataFile)), true);
+                    }
+
+                    string srcManaged = Path.Combine(srcData, "Managed");
+                    string dstManaged = Path.Combine(dstData, "Managed");
+                    if (Directory.Exists(srcManaged))
+                    {
+                        Directory.CreateDirectory(dstManaged);
+                        foreach (string dllFile in Directory.GetFiles(srcManaged, "*.*", SearchOption.TopDirectoryOnly))
+                        {
+                            File.Copy(dllFile, Path.Combine(dstManaged, Path.GetFileName(dllFile)), true);
+                        }
+                    }
+
+                    string srcAa = Path.Combine(srcData, "StreamingAssets", "aa");
+                    string dstAa = Path.Combine(dstData, "StreamingAssets", "aa");
+                    if (Directory.Exists(srcAa))
+                    {
+                        foreach (string dirPath in Directory.GetDirectories(srcAa, "*", SearchOption.AllDirectories))
+                        {
+                            Directory.CreateDirectory(dirPath.Replace(srcAa, dstAa));
+                        }
+                        foreach (string filePath in Directory.GetFiles(srcAa, "*.*", SearchOption.AllDirectories))
+                        {
+                            File.Copy(filePath, filePath.Replace(srcAa, dstAa), true);
+                        }
+                    }
+
+                    // Keep Tier 1/3 mods, mod-shipped Books, QuestPacks, and custom pose Textures synchronized in Player 2 clone
+                    string[] extraSyncSubdirs = new[] { Path.Combine("Mods", "Tier1_Windows"), Path.Combine("Mods", "Tier3_Windows"), "Books", "QuestPacks", "Textures" };
+                    foreach (string relSub in extraSyncSubdirs)
+                    {
+                        string srcSub = Path.Combine(srcData, "StreamingAssets", relSub);
+                        string dstSub = Path.Combine(dstData, "StreamingAssets", relSub);
+                        if (!Directory.Exists(srcSub))
+                            continue;
+                        Directory.CreateDirectory(dstSub);
+                        foreach (string dirPath in Directory.GetDirectories(srcSub, "*", SearchOption.AllDirectories))
+                            Directory.CreateDirectory(dirPath.Replace(srcSub, dstSub));
+                        foreach (string filePath in Directory.GetFiles(srcSub, "*.*", SearchOption.AllDirectories))
+                            File.Copy(filePath, filePath.Replace(srcSub, dstSub), true);
+                    }
+                }
+
+                Debug.Log($"[DFU Build] Synchronized fresh binaries, Managed DLLs, and Addressables to {siblingCloneDirName}.");
+            }
+            catch (System.Exception ex)
+            {
+                Debug.LogWarning($"[DFU Build] Could not sync binaries to {siblingCloneDirName}: {ex.Message}");
             }
         }
 
@@ -132,6 +204,55 @@ namespace DaggerfallWorkshop
             else if (summary.result == BuildResult.Failed)
             {
                 Debug.LogError($"[DFU Build] Build failed with {summary.totalErrors} errors!");
+                if (Application.isBatchMode)
+                {
+                    EditorApplication.Exit(1);
+                }
+            }
+        }
+
+        [MenuItem("Daggerfall Tools/Build Testing Standalone Player (z_Testing_compilation)")]
+        public static void BuildTestingPlayer()
+        {
+            EnsureAddressablesBuilt();
+
+            string[] scenes = new string[]
+            {
+                "Assets/Scenes/DaggerfallUnityStartup.unity",
+                "Assets/Scenes/DaggerfallUnityGame.unity"
+            };
+
+            string buildDir = "z_Testing_compilation";
+            string buildPath = Path.Combine(buildDir, "Daggerfall Unity.exe");
+
+            if (!Directory.Exists(buildDir))
+            {
+                Directory.CreateDirectory(buildDir);
+            }
+
+            BuildPlayerOptions buildPlayerOptions = new BuildPlayerOptions
+            {
+                scenes = scenes,
+                locationPathName = buildPath,
+                target = BuildTarget.StandaloneWindows64,
+                options = BuildOptions.None
+            };
+
+            Debug.Log($"[DFU Build] Starting Testing Standalone Windows64 Player build to: {buildPath}");
+            BuildReport report = BuildPipeline.BuildPlayer(buildPlayerOptions);
+            BuildSummary summary = report.summary;
+
+            if (summary.result == BuildResult.Succeeded)
+            {
+                string projectRoot = Directory.GetCurrentDirectory();
+                string aaPath = Path.Combine(projectRoot, "Library", "com.unity.addressables", "aa", "Windows");
+                SyncAddressablesToTestingBuild(aaPath, projectRoot, true);
+                SyncTestingBinariesToSiblingClone(projectRoot, buildDir, "z_Testing_compilation_player_2");
+                Debug.Log($"[DFU Build] Testing Player build succeeded! Total time: {summary.totalTime.TotalSeconds:F1}s, Size: {summary.totalSize / (1024 * 1024)} MB");
+            }
+            else
+            {
+                Debug.LogError($"[DFU Build] Testing Player build failed ({summary.result}) with {summary.totalErrors} errors!");
                 if (Application.isBatchMode)
                 {
                     EditorApplication.Exit(1);

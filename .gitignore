@@ -49,5 +49,6 @@ sysinfo.txt
 # Development, Local Testing & Migration Specs
 .codegraph/
 z_Testing_compilation/
+z_Testing_compilation_player_2/
 Docs/PRD_MIGRATION_1.1.1.md
 Docs/PORTING_GUIDE_1.1.1.md
