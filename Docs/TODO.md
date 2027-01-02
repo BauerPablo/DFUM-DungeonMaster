@@ -10,30 +10,6 @@ Este archivo registra las funcionalidades, mejoras estéticas y optimizaciones p
   - Generados 204 sprites pixel-art a partir de los archivos reales de `arena2` para los **17 arquetipos de clase/género** (`TEXTURE.399`, `TEXTURE.475`..`TEXTURE.490`) con vistas Frente, Espalda y Costado (espejado Izq/Der): `25-0..25-8` (agachado + ciclo de pasos crouch-walk) y `26-0..26-2` (sentado).
   - Mecánica de sentarse con tecla **`X`** o **`/sit`** (baja suave de cámara local y levantado automático al moverse/saltar/atacar) sincronizada en red vía `MsgPlayerTransform.isSitting` y `NativePlayerPuppet`.
 
-prompt:"La creacion de personajes cuando se quiere hacer en multiplayer, no esta andando
-  bien. aparecen las  etapas de cada seccion y cuesta avanzar en las selecciones, uno
-  apreta ok para finalizar el personaje y no locrea, retrocede al paso anterior,
-  despues de varios intentos se logra crear el personaje.
-  
-  Al finalizar la creacion de personaje arranca el juego directamente en ese personaje
-  y no permite marcar que esta listo para sincronizar con el HOST. Deberia volver al
-  lobby.
-  
-  Tal vez podriamos refactorizar la creacion de personaje con el nuevo estilo del menu
-  y asi que sea mas intuitivo y siguiendo la estetica.
-  
-  Quiero que terminado cada personaje neuvo se retorne al lobby y cuando el DM, vea
-  todas las marcas ready, permita lanzar la partida.
-  
-  Por otro lado, estaria bueno que el DM permita a todos los personajes, nuevos y
-  viejos o ya creados. al iniciar una partida o campaña nueva, seleccionar el lugar de
-  inicio de cada personaje, individualmente. En las afueras de las ciudades o pueblos
-  o que todos salgan del mismo lugar.
-  
-  Campañas ya iniciadas, simplemente se inicia con los personajes en el ultimo
-  guardado de cada uno.
-  
-  Tenes alguna pregunta al respecto?"
 
 v1.0.0
 - [ ] **Menu de DM para crear Histoprias de Rol**
@@ -158,12 +134,22 @@ v1.1.0
 - [x] **Astrid's Guide to Vampirism:** Mecánicas ampliadas de vampirismo.
 - [x] **Weathermancer:** Control y conjuros meteorológicos (sincronización bidireccional Cliente -> Host -> Todos con guardia anti-eco en `DFUNetworkManager`).
 - [x] **Sit and Loiter:** Sentarse e interactuar con mobiliario (integrado con poses de sentado sincronizadas).
+- [x] **Darker Dungeons:** Mazmorras oscuras con fuentes de luz dinámicas según humanoides cercanos e interacción con antorchas/lámparas/braseros (complementa `HandheldLightController` y *Climates & Calories*).
+- [x] **Locked Loot Containers:** Cofres interactivos con cerraduras, trampas, inspección y forzado/golpeo físico en mazmorras.
+- [x] **The Penwick Papers:** Modo Info ampliado, Dirty Tricks (piedras, arena, patada, trabar/espiar puertas), Landmark Journal, herboristería y hechizos utilitarios integrados con *Skulduggery*.
 - [x] **Paints and Dyes:** Tintes de ropa y armadura.
 - [x] **Useful Console Commands:** Comandos de consola útiles para testing y DM.
 - [x] **Extras Tier 3 integrados:** **Tome of Battle** (v2.2) y **Monster-University** (v1.0.0).
 
 
 ---
+
+Drafty Secret Doors
+Locked Loot Containers - Chest And Loot Overhaul
+The Penwick Papers
+Better Ambience
+Darker Dungeons
+Fixed Dungeon Exteriors
 
 ## 5. Plan de Migración Arquitectónica a DFU 1.1.1 (Largo Plazo)
 

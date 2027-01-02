@@ -1,6 +1,6 @@
 # Tier 3 Mods — Multiplayer QA & Verification Playbook
 
-This playbook verifies all **28 bundled Tier 3 mods** (Waves 3A–3D) plus **Eye of the Beholder** (Tier 1) across a two-instance **DFUM: Dungeon Master** multiplayer session (`Host/DM` + `Client`), with focus on custom netcode hooks, Host authority, and 1:1 mod parity.
+This playbook verifies all **31 bundled Tier 3 mods** (Waves 3A–3D) plus **Eye of the Beholder** (Tier 1) across a two-instance **DFUM: Dungeon Master** multiplayer session (`Host/DM` + `Client`), with focus on custom netcode hooks, Host authority, and 1:1 mod parity.
 
 ---
 
@@ -10,7 +10,7 @@ Run this minimum sequence after every build before diving into the full suites:
 
 1. **Build & Auto-Sync:** In Unity, run `Daggerfall Tools -> Build Testing Standalone Player (z_Testing_compilation)`. This compiles the updated binaries and automatically syncs `Tier1_Windows`, `Tier3_Windows`, `Books`, `QuestPacks`, and `Textures` into `z_Testing_compilation_player_2`.
 2. **Launch Both Instances:** Start `z_Testing_compilation` (Host/DM) and `z_Testing_compilation_player_2` (Client).
-3. **Verify Mod Parity:** Enable the same Tier 1/2/3 mods in both **Mods** menus, launch a Lobby session, and confirm the **Phase 18 Mod Catcher** reports **0 conflicts** (73 mods total: 19 Tier 1, 26 Tier 2, 28 Tier 3).
+3. **Verify Mod Parity:** Enable the same Tier 1/2/3 mods in both **Mods** menus, launch a Lobby session, and confirm the **Phase 18 Mod Catcher** reports **0 conflicts** (76 mods total: 19 Tier 1, 26 Tier 2, 31 Tier 3).
 4. **Spot-Check the 4 Custom Hooks:**
    - **Mounts:** Client mounts a horse (*Free Rein*) or dragon (*Dragon Rider*) -> Host sees the mount visual and `[A CABALLO]` / `[EN DRAGÓN]` tag.
    - **Weather:** Client casts a *Weathermancer* spell -> Host and Client transition to the same weather without flickering.
@@ -23,7 +23,7 @@ Run this minimum sequence after every build before diving into the full suites:
 
 Verify these prerequisites before running the test suites:
 
-- [ ] Both `z_Testing_compilation` and `z_Testing_compilation_player_2` contain **19** `.dfmod` files in `Mods/Tier1_Windows`, **26** in `Mods/Tier2_Windows`, and **28** in `Mods/Tier3_Windows`.
+- [ ] Both `z_Testing_compilation` and `z_Testing_compilation_player_2` contain **19** `.dfmod` files in `Mods/Tier1_Windows`, **26** in `Mods/Tier2_Windows`, and **31** in `Mods/Tier3_Windows`.
 - [ ] Companion data files are present in both builds:
   - `StreamingAssets/Mods/Tier3_Windows/Airships.txt`
   - `StreamingAssets/Mods/Tier3_Windows/Decorator.txt`
@@ -114,6 +114,9 @@ Verify each mod initializes without exceptions in `Player.log` and does not desy
 | **Unleveled Loot** | T3 / 3A | Loot a dungeon chest or slain enemy. | Loot tables generate without scaling errors or null references. | [ ] |
 | **Guaranteed Ingredient Lootdrops** | T3 / 3A | Kill a creature/monster and inspect corpse inventory. | Expected alchemy ingredients appear reliably on looted corpse. | [ ] |
 | **Bards and Balladeers** | T3 / 3A | Visit a tavern, check bard NPC/books/performance options. | Mod books and `QuestPacks/Harbinger451` load without missing-file warnings. | [ ] |
+| **Darker Dungeons** | T3 / 3A | Enter a dungeon on Host and Client; interact with wall torches/lamps/braziers and toggle native handheld torch (`G` / `Shift+G`). | Dungeons darken cleanly (lit near humanoids), wall lights can be taken/lit without conflicting with *Climates & Calories* or `HandheldLightController`. | [ ] |
+| **Locked Loot Containers** | T3 / 3A | Enter a dungeon and inspect, lockpick, or bash a locked chest alongside *Skulduggery* and *Unleveled Loot*. | Custom chest inspection/lockpick/bash/trap menu works without throwing exceptions; note any per-client chest state divergence if a future Host-authority sync hook is desired. | [ ] |
+| **The Penwick Papers** | T3 / 3D | Use Info mode on an NPC/enemy, test a Dirty Trick (pebble/boot/sand) and herbalism/Landmark Journal alongside *Skulduggery*. | Mod initializes cleanly with *Skulduggery*; note *The Penwick Papers* lockpick minigame intentionally does not override *Locked Loot Containers* chests. | [ ] |
 | **Arrow Variety** | T3 / 3D | Equip and fire a special arrow type in combat. | Projectile fires, applies special effect/damage, and does not throw serialization errors. | [ ] |
 | **Tome of Battle** | T3 / 3D | Trigger a martial ability/stance in melee combat. | Ability executes cleanly; weapon attacks still animate on remote peer. | [ ] |
 | **Killer Instincts** | T3 / 3D | Engage bandits/monsters in melee on Host and Client. | AI combat behaviors run on Host without breaking multi-target aggro (`DFUNetworkManager.ConnectedPlayers`). | [ ] |
@@ -153,7 +156,7 @@ After finishing a test session, inspect `%USERPROFILE%\AppData\LocalLow\Daggerfa
 
 ## Sign-Off
 
-- [ ] **Quick Path Smoke Test** passed (73-mod parity, 0 conflicts).
+- [ ] **Quick Path Smoke Test** passed (76-mod parity, 0 conflicts).
 - [ ] **Suite A (Custom Netcode Hooks)** passed with no desyncs or log errors.
 - [ ] **Suite B (Gameplay Mods)** passed with no crashes or load-order conflicts.
 - [ ] Any mod-specific edge cases or follow-up hooks logged in [TODO.md](TODO.md).

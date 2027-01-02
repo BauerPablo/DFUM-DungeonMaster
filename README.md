@@ -7,8 +7,8 @@
 
 [![Unity](https://img.shields.io/badge/Unity-2019.4%20LTS-blue.svg?logo=unity)](https://unity.com/)
 [![Networking](https://img.shields.io/badge/Mirror-KCP%20UDP-orange.svg)](https://mirror-networking.gitbook.io/docs)
-[![Version](https://img.shields.io/badge/Version-v1.2.0--TTRPG-gold.svg)]()
-[![Bundled Mods](https://img.shields.io/badge/Bundled%20Mods-73%20(Tier%201%2C%202%20%26%203)-brightgreen.svg)](Docs/MOD_CREDITS.md)
+[![Version](https://img.shields.io/badge/Version-v1.2.1--TTRPG-gold.svg)]()
+[![Bundled Mods](https://img.shields.io/badge/Bundled%20Mods-76%20(Tier%201%2C%202%20%26%203)-brightgreen.svg)](Docs/MOD_CREDITS.md)
 [![License](https://img.shields.io/badge/License-MIT-green.svg)](LICENSE)
 [![Platform](https://img.shields.io/badge/Platform-Windows%20%7C%20Linux%20%7C%20macOS-lightgrey.svg)]()
 
@@ -23,7 +23,7 @@
 - **Pre-Game Assembly Room:** Gather your adventuring party in a synchronized lobby before stepping foot in the Iliac Bay.
 - **Dark Fantasy Character Creator & 120 GP Outfitter:** Build new adventurers in a unified dark-fantasy wizard with a curated starting equipment shop (including a dynamic *Climates & Calories* `FOOD` tab) that returns cleanly to the Lobby for Ready-check launch, or load existing local saves with live previews.
 - **DM Campaign Starting Location Picker:** Split-screen interactive Iliac Bay map letting the DM start the whole party together or place each adventurer outside a different city/village when launching a new campaign.
-- **Server History & Mod Diagnostic:** Automatically saves favorite connections for 1-click rejoining and validates 1:1 SHA-256 parity across all **73 bundled Tier 1, 2 & 3 mods**.
+- **Server History & Mod Diagnostic:** Automatically saves favorite connections for 1-click rejoining and validates 1:1 SHA-256 parity across all **76 bundled Tier 1, 2 & 3 mods**.
 
 ### 🎭 2. Comprehensive Dungeon Master Suite (8 Tabs)
 - **Live Creature & NPC Spawning:** Summon vanilla bestiary creatures, undead, Daedra, town guards, civilians, **and all 50 *Daggerfall Enemy Expansion (DEE)* monsters** anywhere in the world.
@@ -79,8 +79,8 @@
 - **Choose Your Own Adventure Jailbreak:** Suppresses destructive time-skips in jail; inmates and parties choose between Communal Waiting, Inmate Solo Escape Rolls, or a 3-stage branching Party Jailbreak with DM-adjudicated D20 checks.
 - **Anti-Skip Narrative Lifecycles:** Real-time non-destructive progress for Vampirism and Lycanthropy lethargy, Daedric invocations, and main quest cutscenes with damage stasis.
 
-### 🔥 12. Tier 3 Mod Integration, Handheld Lights & Roleplay Poses (`v1.2.0-TTRPG`)
-- **73 Bundled Mods (Tier 1, 2 & 3):** Adds **28 Tier 3 gameplay mods** with dedicated multiplayer netcode hooks for mounts/vehicles (*Free Rein*, *Dragon Rider*, *Come Sail Away*, *Airships*), bidirectional *Weathermancer* spells, synced *Decorator* & *Piece of Chalk* runtime props, Host-authoritative *DEE* / *Warm Ashes* / *Lives of Raiders* encounters, and *Climates & Calories* survival.
+### 🔥 12. Tier 3 Mod Integration, Handheld Lights & Roleplay Poses (`v1.2.1-TTRPG`)
+- **76 Bundled Mods (Tier 1, 2 & 3):** Adds **31 Tier 3 gameplay mods** including *Darker Dungeons*, *Locked Loot Containers*, *The Penwick Papers*, and dedicated multiplayer netcode hooks for mounts/vehicles (*Free Rein*, *Dragon Rider*, *Come Sail Away*, *Airships*), bidirectional *Weathermancer* spells, synced *Decorator* & *Piece of Chalk* runtime props, Host-authoritative *DEE* / *Warm Ashes* / *Lives of Raiders* encounters, and *Climates & Calories* survival.
 - **Handheld & Throwable Torches/Lanterns (`G` / `Shift + G`):** Toggle first-person torches or lanterns, throw lit lights down dark dungeon corridors with physics bounce and synced illumination, and pick them back up.
 - **Directional Crouch-Walk & Sitting Poses (`X` / `/sit`):** 204 pixel-art sprites across all 17 class/gender archetypes so teammates see you crouch, sneak, sit, and ride mounts/dragons in real time.
 
@@ -126,8 +126,8 @@ Daggerfall Unity is an open-source engine recreation and requires the original *
 - **Online Multiplayer (Optional):** Install [Radmin VPN](https://www.radmin-vpn.com/) (free) to play over the internet without configuring router port forwarding (UDP `7777`).
 
 ### 2. Play Now (Compiled Windows x64 Release)
-1. Download **`DFUM-DungeonMaster-v1.2.0-TTRPG-Windows-x64.zip`** from the **[GitHub Releases](https://github.com/BauerPablo/DFUM-DungeonMaster/releases/latest)** page.
-   - Comes pre-bundled with **73 verified Tier 1, Tier 2 & Tier 3 community mods** for instant 1:1 multiplayer parity (see [Mod Credits](Docs/MOD_CREDITS.md)).
+1. Download **`DFUM-DungeonMaster-v1.2.1-TTRPG-Windows-x64.zip`** from the **[GitHub Releases](https://github.com/BauerPablo/DFUM-DungeonMaster/releases/latest)** page.
+   - Comes pre-bundled with **76 verified Tier 1, Tier 2 & Tier 3 community mods** for instant 1:1 multiplayer parity (see [Mod Credits](Docs/MOD_CREDITS.md)).
 2. Extract the ZIP into its **own clean folder** (e.g. `C:\Games\DFUM-DungeonMaster`) — never extract on top of your original `Daggerfall` folder.
 3. Run **`Daggerfall Unity.exe`**, point the first-run wizard to your Daggerfall `arena2` folder (path indicator turns green), click **OK**, and confirm the bundled mods are enabled in the **Mods** menu (keep `Skulduggery - A Thief Overhaul` above `Skulduggery Fixer`).
 
@@ -136,7 +136,7 @@ Daggerfall Unity is an open-source engine recreation and requires the original *
 2. **To Host (Dungeon Master):** Open the **`HOST`** tab, confirm your IP/Port (default `7777` UDP), and start the server.
 3. **To Join (Adventurer):** Open the **`JOIN`** tab, enter the Host's IP address (LAN `192.168.x.x` or [Radmin VPN](https://www.radmin-vpn.com/) `26.x.x.x`) and Port (`7777`), and connect.
 4. In the **`LOBBY`** tab, wait for `Mods: OK`, select **`NEW CHARACTER`** (Dark Fantasy Creator) or **`LOAD CHARACTER`**, click **`MARK AS READY`**, and let the Host launch the party into the Iliac Bay (with per-character or shared starting location selection on new campaigns).
-   > **Note:** Initial 3D world loading with all 73 Tier 1–3 mods can take **30–60 seconds**; KCP uses a 180-second timeout so peers stay connected throughout loading.
+   > **Note:** Initial 3D world loading with all 76 Tier 1–3 mods can take **30–60 seconds**; KCP uses a 180-second timeout so peers stay connected throughout loading.
 
 ### 4. Building From Source (Optional)
 - **Unity Editor:** `2019.4 LTS` (recommended: `2019.4.40f1`) + **Daggerfall Unity Baseline `v1.1.1`**.
@@ -158,7 +158,7 @@ For the quick setup guide see [PLAYER_GUIDE.md](PLAYER_GUIDE.md); for the full P
 - [x] **Phase 20 (v0.9.20):** Cooperative Party Restoration, Smart Support Spells & Field Medic First Aid
 - [x] **Phase 21 (v0.9.21):** Party Justice, World Stasis & Narrative Prison Escapes (CYOA Jailbreak)
 - [x] **Phase 22 (v1.1.1-TTRPG):** Engine Baseline 1.1.1, Action Door Synchronization & Downed Aggro De-targeting
-- [x] **Phase 23 (v1.2.0-TTRPG):** 73-Mod Tier 3 Pack & Custom Netcode Hooks, Dark Fantasy Character Creator, Campaign Spawn Picker, Handheld/Throwable Lights, Expanded DM Loot Forge & Crouch/Sit Poses
+- [x] **Phase 23 (v1.2.0-TTRPG / v1.2.1-TTRPG):** 76-Mod Tier 3 Pack & Custom Netcode Hooks, Dark Fantasy Character Creator, Campaign Spawn Picker, Handheld/Throwable Lights, Expanded DM Loot Forge & Crouch/Sit Poses
 
 *For detailed technical specifications of all milestones, see [Docs/PRD_TTRPG_MASTER_SUITE.md](Docs/PRD_TTRPG_MASTER_SUITE.md).*
 
@@ -168,7 +168,7 @@ For the quick setup guide see [PLAYER_GUIDE.md](PLAYER_GUIDE.md); for the full P
 
 - **[Complete User Manual (Players & Dungeon Masters)](USER_MANUAL.md)**
 - [Player Quick Start Guide](PLAYER_GUIDE.md)
-- [Bundled Mod Credits (73 Mods — Tier 1, 2 & 3)](Docs/MOD_CREDITS.md)
+- [Bundled Mod Credits (76 Mods — Tier 1, 2 & 3)](Docs/MOD_CREDITS.md)
 - [Tier 3 Mods Multiplayer QA Playbook](Docs/TESTING_TIER3_MODS.md)
 - [Console Commands & Hotkeys Reference](Docs/CONSOLE_COMMANDS.md)
 - [Modding & Native Sync Guide](Docs/MODDING_MULTIPLAYER.md)
@@ -191,7 +191,7 @@ This project is 100% free and non-commercial. Full credit belongs to the creator
 - **[Daggerfall Workshop](https://github.com/Interkarma/daggerfall-unity)** by Gavin "Interkarma" Clayton and the Daggerfall Unity community.
 - **[Mirror Networking](https://github.com/MirrorNetworking/Mirror)** for robust open-source network transport.
 - **Bethesda Softworks** for the timeless world of *The Elder Scrolls II: Daggerfall*.
-- **Daggerfall Unity Modding Community (73 Bundled Tier 1, 2 & 3 Mods):** Massive thanks to *carademono*, *Cliffworms*, *Hazelnut*, *Ralzar*, *Harbinger451*, *kaboissonneault*, *Ninelan-Ruinar*, *TheLacus*, *Kamer*, *WilhelmBlack*, *Marius Munier*, *RosyTheRascal*, *PRAEst76*, *BenGamey974*, *AlexanderSig*, *RedRoryOTheGlen*, *RealAKP*, *BadLuckBurt*, *Cabra*, *Joshua Steinhauer*, *Macadaynu*, *Jagget*, *rithessa*, *Kaedius*, *jefetienne*, *Uncanny_Valley*, *Kokey*, *numidium3rd*, *dotWayton*, *monobelisk*, *Freak2121*, *Kab the Bird Ranger*, the *World of Daggerfall Team*, and every Nexus Mods & Daggerfall Workshop community author. See the complete per-mod attribution table in **[Docs/MOD_CREDITS.md](Docs/MOD_CREDITS.md)**.
+- **Daggerfall Unity Modding Community (76 Bundled Tier 1, 2 & 3 Mods):** Massive thanks to *carademono*, *Cliffworms*, *Hazelnut*, *Ralzar*, *Kirk O*, *Magicono43*, *DunnyOfPenwick*, *Harbinger451*, *kaboissonneault*, *Ninelan-Ruinar*, *TheLacus*, *Kamer*, *WilhelmBlack*, *Marius Munier*, *RosyTheRascal*, *PRAEst76*, *BenGamey974*, *AlexanderSig*, *RedRoryOTheGlen*, *RealAKP*, *BadLuckBurt*, *Cabra*, *Joshua Steinhauer*, *Macadaynu*, *Jagget*, *rithessa*, *Kaedius*, *jefetienne*, *Uncanny_Valley*, *Kokey*, *numidium3rd*, *dotWayton*, *monobelisk*, *Freak2121*, *Kab the Bird Ranger*, the *World of Daggerfall Team*, and every Nexus Mods & Daggerfall Workshop community author. See the complete per-mod attribution table in **[Docs/MOD_CREDITS.md](Docs/MOD_CREDITS.md)**.
 
 <p align="center">
   <b>Built with passion for cooperative tabletop role-playing in classic Tamriel.</b>

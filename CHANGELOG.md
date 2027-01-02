@@ -7,6 +7,17 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ---
 
+## [1.2.1-TTRPG] - 2027-01-02 (76-Mod Tier 3 Dungeon & Immersion Expansion)
+
+### Added
+- **3 New Bundled Tier 3 Community Mods (76 Mods Total — 19 Tier 1, 26 Tier 2, 31 Tier 3):**
+  - **Darker Dungeons (`v1.1.10`, Ralzar):** Dynamic dungeon lighting tied to nearby humanoid spawns plus interactive wall torches, candles, oil lamps, and braziers (complements *Climates & Calories* and native `G` / `Shift + G` handheld & throwable lights).
+  - **Locked Loot Containers - Chest And Loot Overhaul (`v1.05`, Kirk O / Magicono43):** Replaces static loot piles with interactive locked and trapped dungeon chests featuring inspection, lockpicking, and bash physics alongside *Skulduggery* and *Unleveled Loot*.
+  - **The Penwick Papers (`v1.0.0`, DunnyOfPenwick):** Adds Enhanced Info Mode, *Dirty Tricks* (pebble distraction, blinding sand, kick, door chocking/peeping), Landmark Journal, herbalism tweaks, and utility spells integrated with *Skulduggery*.
+- **Updated Documentation & QA Playbook:** Updated [`Docs/MOD_CREDITS.md`](Docs/MOD_CREDITS.md), [`Docs/TESTING_TIER3_MODS.md`](Docs/TESTING_TIER3_MODS.md), [`USER_MANUAL.md`](USER_MANUAL.md), [`PLAYER_GUIDE.md`](PLAYER_GUIDE.md), and [`README.md`](README.md) for 76-mod parity and compatibility notes.
+
+---
+
 ## [1.2.0-TTRPG] - 2027-01-01 (Tier 3 Mod Pack & Dark Fantasy TTRPG Expansion)
 
 ### Added

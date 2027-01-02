@@ -12,18 +12,18 @@ Welcome, adventurer! Follow this step-by-step guide to install **DFUM: Dungeon M
    - **Option 2 (Steam — Free):** Install [The Elder Scrolls II: Daggerfall on Steam](https://store.steampowered.com/app/1812390/The_Elder_Scrolls_II_Daggerfall/). Your data folder will be `...\Steam\steamapps\common\The Elder Scrolls Daggerfall\DF\DAGGER`.
    - **Option 3 (GOG.com — Free):** Install [The Elder Scrolls II: Daggerfall on GOG](https://www.gog.com/game/the_elder_scrolls_ii_daggerfall) and use its `DAGGER` folder.
 2. **DFUM Compiled Release:**
-   Download **`DFUM-DungeonMaster-v1.2.0-TTRPG-Windows-x64.zip`** from the [GitHub Releases](https://github.com/BauerPablo/DFUM-DungeonMaster/releases/latest) page.
-   - Includes **73 pre-verified Tier 1, Tier 2 & Tier 3 community mods** inside `Daggerfall Unity_Data/StreamingAssets/Mods/` for automatic 1:1 parity (see [Docs/MOD_CREDITS.md](Docs/MOD_CREDITS.md)).
+   Download **`DFUM-DungeonMaster-v1.2.1-TTRPG-Windows-x64.zip`** from the [GitHub Releases](https://github.com/BauerPablo/DFUM-DungeonMaster/releases/latest) page.
+   - Includes **76 pre-verified Tier 1, Tier 2 & Tier 3 community mods** inside `Daggerfall Unity_Data/StreamingAssets/Mods/` for automatic 1:1 parity (see [Docs/MOD_CREDITS.md](Docs/MOD_CREDITS.md)).
 
 ---
 
 ## 📦 Step 2: Installation & First Launch
 
-1. Extract `DFUM-DungeonMaster-v1.2.0-TTRPG-Windows-x64.zip` into its **own clean folder** (e.g. `C:\Games\DFUM-DungeonMaster`).
+1. Extract `DFUM-DungeonMaster-v1.2.1-TTRPG-Windows-x64.zip` into its **own clean folder** (e.g. `C:\Games\DFUM-DungeonMaster`).
    > **Important:** Never extract the release into your original `Daggerfall` (`arena2`) folder or over an older Daggerfall Unity build.
 2. Open the extracted folder and launch **`Daggerfall Unity.exe`**.
 3. On first launch, the setup prompt asks for your Daggerfall data path. Browse to the folder containing `arena2` (from Step 1). When valid, the indicator turns **green** — click **OK**.
-4. Configure your resolution/graphics settings, then open the **Mods** menu and confirm all **73 bundled Tier 1, Tier 2 & Tier 3 mods** are enabled so your SHA-256 checksum matches the Host 1:1.
+4. Configure your resolution/graphics settings, then open the **Mods** menu and confirm all **76 bundled Tier 1, Tier 2 & Tier 3 mods** are enabled so your SHA-256 checksum matches the Host 1:1.
    > **Load Order Note:** Keep **`Skulduggery - A Thief Overhaul`** ordered **above** **`Skulduggery Fixer`** on both Host and Clients.
 
 ---
@@ -51,7 +51,7 @@ DFUM supports peer-to-peer multiplayer over local LAN or virtual LAN (Radmin VPN
    - Choose **`NEW CHARACTER`** or **`LOAD CHARACTER`** to select your adventurer.
    - Click **`MARK AS READY`**.
 5. Once every player shows `[READY]`, the Host clicks **`LOAD PARTY GAME (DM)`** / **`START NEW GAME (DM)`** (and picks shared or per-character starting locations on new campaigns) to launch everyone into the 3D world together.
-   > **Note on First Load:** Loading all 73 Tier 1–3 mods can take **30–60 seconds**; KCP uses a 180-second timeout so nobody disconnects while loading.
+   > **Note on First Load:** Loading all 76 Tier 1–3 mods can take **30–60 seconds**; KCP uses a 180-second timeout so nobody disconnects while loading.
 
 ---
 
@@ -68,4 +68,4 @@ DFUM supports peer-to-peer multiplayer over local LAN or virtual LAN (Radmin VPN
 - **Sitting & Crouch-Walk Poses (`X` / `/sit`):** Sit down anywhere or crouch-sneak with class/gender-accurate directional sprites visible to all teammates.
 - **Synchronized Doors, Props & Loot:** Opening/bashing doors, placing *Decorator*/*Piece of Chalk* marks, riding mounts/dragons/ships, and looting chests/corpses synchronize across all players in real time.
 
-> For the full breakdown of all controls, chat commands, all 8 DM Master Suite tabs, and all 73 bundled mods, read **[USER_MANUAL.md](USER_MANUAL.md)**.
+> For the full breakdown of all controls, chat commands, all 8 DM Master Suite tabs, and all 76 bundled mods, read **[USER_MANUAL.md](USER_MANUAL.md)**.

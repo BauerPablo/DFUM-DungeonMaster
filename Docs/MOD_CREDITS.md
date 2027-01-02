@@ -2,7 +2,7 @@
 
 **DFUM: Dungeon Master** is a free, open-source, non-commercial community project.
 
-To provide a turnkey multiplayer experience with 1:1 mod parity out of the box (verified by the built-in Phase 18 SHA-256 Mod Catcher), the compiled Windows release archive bundles **73 community mods** across **Tier 1** (visuals, UI, audio, camera, quality of life), **Tier 2** (deterministic world, cities, villages, terrain, and architecture), and **Tier 3** (survival, economy, encounters, mounts/vehicles, magic, stealth, and synced runtime props).
+To provide a turnkey multiplayer experience with 1:1 mod parity out of the box (verified by the built-in Phase 18 SHA-256 Mod Catcher), the compiled Windows release archive bundles **76 community mods** across **Tier 1** (visuals, UI, audio, camera, quality of life), **Tier 2** (deterministic world, cities, villages, terrain, and architecture), and **Tier 3** (survival, economy, dungeon lighting/containers, encounters, mounts/vehicles, magic, stealth, and synced runtime props).
 
 All rights, creative credit, and ownership of each `.dfmod` package belong strictly to their respective original authors. None of these mods are sold or monetized in any way. If you are a mod author and would like your credit updated or your mod removed from the bundled release archive, please open an issue on this repository and it will be addressed promptly.
 
@@ -67,13 +67,15 @@ All rights, creative credit, and ownership of each `.dfmod` package belong stric
 
 ---
 
-## Tier 3 — Survival, Economy, Encounters, Mounts, Magic & Interactive Props (28 Mods Integrated)
+## Tier 3 — Survival, Economy, Encounters, Mounts, Magic & Interactive Props (31 Mods Integrated)
 
-### Wave 3A — Survival, Economy & Roleplay (5 Mods)
+### Wave 3A — Survival, Economy, Dungeon Containers & Lighting (7 Mods)
 
 | Mod Title | Version | Author(s) | Filename |
 | :--- | :--- | :--- | :--- |
 | **Climates & Calories** | v1.7.1 | Ralzar | `climates & calories.dfmod` |
+| **Darker Dungeons** | v1.1.10 | Ralzar | `darker dungeons.dfmod` |
+| **Locked Loot Containers - Chest And Loot Overhaul** | v1.05 | Kirk O (uploaded by Magicono43) | `lockedlootcontainers.dfmod` |
 | **Roleplay & Realism - Items** | v1.3 | Hazelnut | `roleplayrealism-items.dfmod` |
 | **Unleveled Loot** | v1.1.2 | Hazelnut / Community | `unleveled loot.dfmod` |
 | **Guaranteed Ingredient Lootdrops** | v1.1 | Community | `guaranteed ingredient lootdrops.dfmod` |
@@ -94,7 +96,7 @@ All rights, creative credit, and ownership of each `.dfmod` package belong stric
 | **Decorator** | v0.2.2 | Kaedius | `decorator.dfmod` |
 | **Piece of Chalk** | v1.0.2 | Community | `piece of chalk.dfmod` |
 
-### Wave 3D — Mounts, Vehicles, Combat, Magic, Stealth & Immersion (18 Mods)
+### Wave 3D — Mounts, Vehicles, Combat, Magic, Stealth & Immersion (19 Mods)
 
 | Mod Title | Version | Author(s) | Filename |
 | :--- | :--- | :--- | :--- |
@@ -113,6 +115,7 @@ All rights, creative credit, and ownership of each `.dfmod` package belong stric
 | **Sit And Loiter** | v1.2 | Community (Nexus Mods) | `sit and loiter.dfmod` |
 | **Skulduggery - A Thief Overhaul** | v1.1.1 | Community (Nexus Mods) | `skulduggery - a thief overhaul.dfmod` |
 | **Skulduggery Fixer** | v1.0 | Community (Nexus Mods) | `skulduggery fixer.dfmod` |
+| **The Penwick Papers** | v1.0.0 | DunnyOfPenwick | `the-penwick-papers.dfmod` |
 | **Tome of Battle** | v2.2 | Community (Nexus Mods) | `tome of battle.dfmod` |
 | **Useful Console Commands** | v1.00 | Community (Nexus Mods) | `usefulconsolecommands.dfmod` |
 | **Weathermancer** | v1.1 | Community (Nexus Mods) | `weathermancer.dfmod` |

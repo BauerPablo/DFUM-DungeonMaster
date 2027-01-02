@@ -1,10 +1,10 @@
-# DFUM: Dungeon Master — Complete User Manual (`v1.2.0-TTRPG`)
+# DFUM: Dungeon Master — Complete User Manual (`v1.2.1-TTRPG`)
 
-Everything you can do as an **Adventurer (Player)** or **Dungeon Master (Host)** in **DFUM: Dungeon Master** — from creating a party and camping in the Iliac Bay to flying dragons, throwing torches, running D20 skill checks, and directing live tabletop RPG sessions across **73 bundled Tier 1, 2 & 3 community mods**.
+Everything you can do as an **Adventurer (Player)** or **Dungeon Master (Host)** in **DFUM: Dungeon Master** — from creating a party and camping in the Iliac Bay to flying dragons, throwing torches, running D20 skill checks, and directing live tabletop RPG sessions across **76 bundled Tier 1, 2 & 3 community mods**.
 
 > Looking for the 3-minute install steps? Start with [PLAYER_GUIDE.md](PLAYER_GUIDE.md).
 > Looking for console commands? See [Docs/CONSOLE_COMMANDS.md](Docs/CONSOLE_COMMANDS.md).
-> Looking for all 73 mod credits? See [Docs/MOD_CREDITS.md](Docs/MOD_CREDITS.md).
+> Looking for all 76 mod credits? See [Docs/MOD_CREDITS.md](Docs/MOD_CREDITS.md).
 
 ---
 
@@ -132,9 +132,9 @@ Press **`Ctrl + Shift + F11`** as Host/DM to open the **TTRPG Master Suite**. Th
 
 ---
 
-## 5. Bundled Community Mod Pack (73 Mods Across 3 Tiers)
+## 5. Bundled Community Mod Pack (76 Mods Across 3 Tiers)
 
-All **73 verified `.dfmod` packages** ship pre-installed in `Daggerfall Unity_Data\StreamingAssets\Mods\` with 1:1 SHA-256 verification.
+All **76 verified `.dfmod` packages** ship pre-installed in `Daggerfall Unity_Data\StreamingAssets\Mods\` with 1:1 SHA-256 verification.
 
 ### Tier 1 — Visuals, UI, Audio & Camera (19 Mods)
 Client-side visual, audio, HUD, and QoL enhancements including *Vanilla Enhanced*, *Daggerfall Expanded Textures*, *Diverse Weapons*, *Real Grass*, *Dynamic Skies*, *Better Ambience*, *BloodFall*, *Dramatic Deaths*, *Paperdoll Overhaul*, *ConvenientQuestLog*, *DaggerStats*, *Shield Widget*, *DraftySecretDoors*, *Readied Spellcasting Hands*, *Eye of the Beholder* (3rd-person camera), and *Falling Down*.
@@ -142,16 +142,16 @@ Client-side visual, audio, HUD, and QoL enhancements including *Vanilla Enhanced
 ### Tier 2 — Deterministic World, Cities & Terrain (26 Mods)
 Shared world geometry verified 1:1 across peers: *World of Daggerfall* (+ Biomes & Terrain), *BasicRoads*, *Beautiful Cities* & *Beautiful Villages*, *Lively Cities*, *DIEP*, *Elves & Beastfolk*, *Finding My Religion*, *Windmills of Daggerfall*, *Detailed Ships*, *Seat of the Direnni*, *Orsinium Belongs to the Orcs!*, *Village of Fishguard*, *Harvestable Crops*, and *Location Loader*.
 
-### Tier 3 — Simulation, Survival, Mounts, Magic & Synced Props (28 Mods)
+### Tier 3 — Simulation, Survival, Mounts, Magic & Synced Props (31 Mods)
 
 | Category | Bundled Mods | Multiplayer Behavior & Netcode Hooks |
 | :--- | :--- | :--- |
 | **Mounts & Vehicles** | *Free Rein*, *Dragon Rider*, *Come Sail Away*, *Airships* (`+ Airships.txt`) | Synced via `MsgPlayerTransform.mountState` with remote horse billboard / flying `Dragonling` visuals and overhead badges (`[A CABALLO]`, `[EN CARRETA]`, `[EN DRAGÓN]`, `[EN BARCO]`, `[EN AERONAVE]`). |
-| **Survival & Economy** | *Climates & Calories*, *Roleplay & Realism - Items*, *Unleveled Loot*, *Guaranteed Ingredient Lootdrops*, *Bards and Balladeers* (`+ Books` & `QuestPacks`) | Host `modsettings.json` sync + dedicated DM **Climates & Calories** tab + dynamic **FOOD** tab in Character Creator outfitter. |
+| **Survival, Dungeon Lighting & Economy** | *Climates & Calories*, *Darker Dungeons*, *Locked Loot Containers*, *Roleplay & Realism - Items*, *Unleveled Loot*, *Guaranteed Ingredient Lootdrops*, *Bards and Balladeers* (`+ Books` & `QuestPacks`) | Host `modsettings.json` sync + dedicated DM **Climates & Calories** tab + dynamic **FOOD** tab in Character Creator outfitter + interactive dark dungeons pairing with `G`/`Shift+G` handheld lights and locked/trapped loot chests. |
 | **Encounters & Bestiary** | *Daggerfall Enemy Expansion (DEE)*, *Warm Ashes*, *Lives of Raiders* | Host-authoritative spawning (no ghost client duplicates) + all 50 DEE creatures selectable in DM RTS Spawner under **`Mods (DEE)`**. |
 | **Weather Magic** | *Weathermancer* | Bidirectional **Client -> Host -> All Peers** weather spell sync with anti-echo loop guard. |
 | **Runtime Props & Marks** | *Decorator* (`+ Decorator.txt`), *Piece of Chalk* | Synced placement, deletion, and cell-reentry/late-join restoration via `DFUWorldPropSyncController`. |
-| **Combat, Stealth & Archetypes** | *Tome of Battle*, *Arrow Variety*, *Killer Instincts*, *Skulduggery* + *Skulduggery Fixer*, *Language Skills Overhaul*, *Astrid's Guide to Necromancy*, *Astrid's Guide to Vampirism*, *Borrowed Skins*, *Monster-University*, *Paints and Dyes*, *Sit And Loiter*, *Useful Console Commands* | Integrated with DM Mod Abilities controls, synchronized combat/AI, and pose/sitting support. |
+| **Combat, Stealth & Archetypes** | *Tome of Battle*, *Arrow Variety*, *Killer Instincts*, *Skulduggery* + *Skulduggery Fixer*, *The Penwick Papers*, *Language Skills Overhaul*, *Astrid's Guide to Necromancy*, *Astrid's Guide to Vampirism*, *Borrowed Skins*, *Monster-University*, *Paints and Dyes*, *Sit And Loiter*, *Useful Console Commands* | Integrated with DM Mod Abilities controls, synchronized combat/AI, Dirty Tricks/Info Mode, and pose/sitting support. |
 
 > **Important Load Order Note:** In the launcher **Mods** menu, make sure **`Skulduggery - A Thief Overhaul`** is ordered **above** **`Skulduggery Fixer`** on both Host and Clients.
 
@@ -159,8 +159,8 @@ Shared world geometry verified 1:1 across peers: *World of Daggerfall* (+ Biomes
 
 ## 6. Troubleshooting & Quick Tips
 
-- **Mod Catcher blocks launch:** Open the **Mods** menu on both Host and Client, verify all **73 mods** match, and check the Mod Catcher modal for the exact `.dfmod` name causing the mismatch.
-- **First 3D World Load takes 30–60 seconds:** Normal with 73 Tier 1–3 mods enabled. KCP uses a 180-second timeout (`MaxRetransmit = 80`) so nobody drops during loading.
+- **Mod Catcher blocks launch:** Open the **Mods** menu on both Host and Client, verify all **76 mods** match, and check the Mod Catcher modal for the exact `.dfmod` name causing the mismatch.
+- **First 3D World Load takes 30–60 seconds:** Normal with 76 Tier 1–3 mods enabled. KCP uses a 180-second timeout (`MaxRetransmit = 80`) so nobody drops during loading.
 - **`modsettings.json` change didn't apply immediately on Client:** Mods that read settings only once during `Init()` (without a `LoadSettingsCallback`) require one quick Client restart after the first sync.
 - **Where are logs located?** Check `%USERPROFILE%\AppData\LocalLow\Daggerfall Workshop\Daggerfall Unity\Player.log` when reporting issues.
 - **Full QA Verification Checklist:** See [Docs/TESTING_TIER3_MODS.md](Docs/TESTING_TIER3_MODS.md).
